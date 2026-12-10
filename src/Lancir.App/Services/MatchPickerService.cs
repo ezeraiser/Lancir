@@ -2,6 +2,7 @@ using Lancir.App.ViewModels;
 using Lancir.App.Views;
 using Lancir.Core.Models;
 using Lancir.Core.Services;
+using System.Windows;
 
 namespace Lancir.App.Services;
 
@@ -14,12 +15,18 @@ public sealed class MatchPickerService : IMatchPickerService
         _libraryService = libraryService;
     }
 
+    private static Window? GetOwnerWindow()
+    {
+        var mainWindow = System.Windows.Application.Current.MainWindow;
+        return mainWindow?.IsLoaded == true ? mainWindow : null;
+    }
+
     public MatchCandidate? Pick(string gameDisplayName, IReadOnlyList<MatchCandidate> candidates)
     {
         var viewModel = new MatchPickerViewModel(gameDisplayName, candidates);
         var window = new MatchPickerWindow(viewModel)
         {
-            Owner = System.Windows.Application.Current.MainWindow,
+            Owner = GetOwnerWindow(),
         };
 
         var accepted = window.ShowDialog();
@@ -39,7 +46,7 @@ public sealed class MatchPickerService : IMatchPickerService
             preview);
         var window = new MatchCompareWindow(viewModel)
         {
-            Owner = System.Windows.Application.Current.MainWindow,
+            Owner = GetOwnerWindow(),
         };
 
         var accepted = window.ShowDialog();
@@ -62,7 +69,7 @@ public sealed class MatchPickerService : IMatchPickerService
     {
         var window = new SteamImportWindow(viewModel)
         {
-            Owner = System.Windows.Application.Current.MainWindow,
+            Owner = GetOwnerWindow(),
         };
 
         window.ShowDialog();
@@ -73,7 +80,7 @@ public sealed class MatchPickerService : IMatchPickerService
         var viewModel = new GameDetailsViewModel(new LibraryGame { FolderPath = "", DisplayName = "" });
         var window = new GameDetailsWindow(viewModel)
         {
-            Owner = System.Windows.Application.Current.MainWindow,
+            Owner = GetOwnerWindow(),
         };
 
         var accepted = window.ShowDialog();
@@ -85,7 +92,7 @@ public sealed class MatchPickerService : IMatchPickerService
         var viewModel = new GameDetailsViewModel(game);
         var window = new GameDetailsWindow(viewModel)
         {
-            Owner = System.Windows.Application.Current.MainWindow,
+            Owner = GetOwnerWindow(),
         };
 
         var accepted = window.ShowDialog();

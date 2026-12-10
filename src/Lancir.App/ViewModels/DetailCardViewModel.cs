@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Wpf.Ui.Controls;
 
 namespace Lancir.App.ViewModels;
 
@@ -35,6 +36,19 @@ public sealed partial class DetailCardViewModel : ObservableObject
     public string Id { get; }
 
     public string Title { get; }
+
+    /// <summary>Başlıkta gösterilen simge (kartın türüne göre).</summary>
+    public SymbolRegular Icon => Id switch
+    {
+        "about" => SymbolRegular.Book24,
+        "activity" => SymbolRegular.Pulse24,
+        "info" => SymbolRegular.Info24,
+        "achievements" => SymbolRegular.Trophy24,
+        "tags" => SymbolRegular.Tag24,
+        "notes" => SymbolRegular.Note24,
+        "gallery" => SymbolRegular.Image24,
+        _ => SymbolRegular.Apps24,
+    };
 
     /// <summary>The panel view model; card content templates bind through it (e.g. Panel.Game).</summary>
     public GamePanelViewModel Panel { get; }

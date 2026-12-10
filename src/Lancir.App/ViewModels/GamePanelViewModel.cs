@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -21,13 +21,25 @@ public enum AboutBlockKind
     Paragraph,
     Heading,
     Bullet,
+
+    /// <summary>Dergi düzeninin büyük giriş paragrafı (ilk harf vurgulu).</summary>
+    Lead,
+
+    /// <summary>Açıklamada kalın yazılmış satır (otomatik alıntı adayı).</summary>
+    Emphasis,
 }
 
 /// <summary>One block of the "Hakkında" card: a text block, or a clip/picture from the store page.</summary>
-public sealed record AboutText(AboutBlockKind Kind, string Text);
+public sealed record AboutText(AboutBlockKind Kind, string Text)
+{
+    /// <summary>Giriş paragrafının büyük yazılan ilk harfi.</summary>
+    public string Initial => Text.Length > 0 ? Text[..1] : "";
+
+    public string Rest => Text.Length > 1 ? Text[1..] : "";
+}
 
 /// <summary>A picture of the store description: <paramref name="DisplayUrl"/> is the downloaded copy when there is one, otherwise the web address.</summary>
-public sealed record AboutImage(string DisplayUrl);
+public sealed record AboutImage(string DisplayUrl, double AspectRatio = 0.5625);
 
 /// <summary>A hint at the top of the card: some pictures are AVIF files and this PC lacks Microsoft's extension to show them.</summary>
 public sealed record AboutNotice(string Text);
@@ -45,11 +57,15 @@ public sealed partial class AboutClip : ObservableObject, IDisposable
     private System.Windows.Threading.DispatcherTimer? _limit;
     private bool _finished;
 
-    public AboutClip(string url, string? localPath, double width, double height)
+    private readonly bool _loop;
+
+    /// <param name="loop">Başlık arka planı gibi sürekli döner; birkaç saniyelik GIF süresi uygulanmaz.</param>
+    public AboutClip(string url, string? localPath, double width, double height, bool loop = false, int thumbWidth = 480)
     {
         Url = url;
         LocalPath = localPath;
-        ThumbWidth = 480;
+        _loop = loop;
+        ThumbWidth = thumbWidth;
         ThumbHeight = width > 0 && height > 0 ? (int)Math.Round(ThumbWidth * height / width) : 270;
     }
 
@@ -85,6 +101,11 @@ public sealed partial class AboutClip : ObservableObject, IDisposable
                 _stream ??= new ClipStream(LocalPath, ThumbWidth, ThumbHeight);
                 Frame = _stream.Bitmap;
                 _stream.Play();
+                if (_loop)
+                {
+                    return;
+                }
+
                 _limit ??= new System.Windows.Threading.DispatcherTimer { Interval = PlayDuration };
                 _limit.Tick -= OnLimitReached;
                 _limit.Tick += OnLimitReached;
@@ -125,7 +146,39 @@ public sealed partial class AboutClip : ObservableObject, IDisposable
         _stream = null;
     }
 }
-public sealed record DayBar(string Label, double BarHeight, bool IsToday, string Tooltip);
+public sealed record DayBar(string Label, double BarHeight, bool IsToday, string Tooltip, int Level = 0);
+
+/// <summary>Detay panelindeki bir sekme ve görünürlüğü (sekme çubuğu ile "Sekmeleri göster / gizle" menüsü).</summary>
+public sealed partial class DetailTab : ObservableObject
+{
+    public DetailTab(string key, string title, bool canHide)
+    {
+        Key = key;
+        Title = title;
+        CanHide = canHide;
+    }
+
+    public string Key { get; }
+
+    public string Title { get; }
+
+    /// <summary>Genel sekmesi gizlenemez.</summary>
+    public bool CanHide { get; }
+
+    /// <summary>Kullanıcının menüden açıp kapattığı tercih.</summary>
+    [ObservableProperty]
+    private bool _isEnabled = true;
+
+    /// <summary>Sekme çubuğunda görünür mü (tercih + koşul, örn. OptiScaler yalnızca mod aktifken).</summary>
+    [ObservableProperty]
+    private bool _isVisible = true;
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+/// <summary>OptiScaler sekmesindeki bir ayar satırı (şimdilik statik örnek veri).</summary>
+public sealed record OptiScalerOption(string Label, string Value, string? Hint = null);
 
 public sealed record SessionRow(string DateText, string DurationText);
 
@@ -173,15 +226,19 @@ public sealed partial class GamePanelViewModel : ObservableObject
 
     internal static readonly (string Id, string Title, CardSize Size)[] DefaultCards =
     [
-        ("activity", Loc.T("Etkinlik"), CardSize.Full),
-        ("info", Loc.T("Künye"), CardSize.Auto),
-        ("tags", Loc.T("Türler ve etiketler"), CardSize.Auto),
-        ("gallery", Loc.T("Görseller"), CardSize.Auto),
+        // Başlatma kartı artık "Oyun ayarları" sekmesinde; Genel'de yok.
+        // Hakkında dergi yayılımı: iki sayfa sığsın diye tam genişlikte, en üstte
         ("about", Loc.T("Hakkında"), CardSize.Full),
-        ("notes", Loc.T("Notlarım"), CardSize.Auto),
-        ("launch", Loc.T("Başlatma"), CardSize.Auto),
-        ("achievements", Loc.T("Başarımlar"), CardSize.Full),
+        ("activity", Loc.T("Etkinlik"), CardSize.Right),
+        ("info", Loc.T("Künye"), CardSize.Right),
+        ("achievements", Loc.T("Başarımlar"), CardSize.Left),
+        ("tags", Loc.T("Türler ve etiketler"), CardSize.Right),
+        ("notes", Loc.T("Notlarım"), CardSize.Left),
+        ("gallery", Loc.T("Görseller"), CardSize.Left),
     ];
+
+    /// <summary>Kart menüsünde bulunan ama varsayılan düzende kapalı kartlar (Görseller artık Hakkında yayılımında).</summary>
+    internal static readonly HashSet<string> DefaultHiddenCards = ["gallery"];
 
     private readonly SettingsService _settingsService;
     private readonly PlayHistoryService _history;
@@ -228,6 +285,8 @@ public sealed partial class GamePanelViewModel : ObservableObject
         BackgroundMode.Changed += OnBackgroundModeChanged;
 
         Library.PropertyChanged += OnLibraryPropertyChanged;
+        Library.GameRefreshed += OnGameRefreshed;
+        Library.EditRequested += _ => OpenGameSettings();
         Library.SessionCompleted += gameId =>
         {
             if (_game?.Id == gameId)
@@ -237,6 +296,21 @@ public sealed partial class GamePanelViewModel : ObservableObject
             }
         };
 
+        LoadTabVisibility();
+        LoadHeaderSetting();
+        // Steam dışı oyunda oynarken başarım açılınca açık oyunun listesi yenilenir.
+        Services.AchievementWatcher.Changed += appId =>
+        {
+            if (_game is not null && (appId == -1 || _game.SteamAppId is null || _game.SteamAppId == appId))
+            {
+                _ = LoadAchievementsAsync(refresh: false);
+            }
+        };
+        settingsService.SettingsChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            LoadTabVisibility();
+            LoadHeaderSetting();
+        }));
         AttachGame(Library.SelectedGame);
     }
 
@@ -258,6 +332,149 @@ public sealed partial class GamePanelViewModel : ObservableObject
     public ObservableCollection<StarItem> Stars { get; } = [];
 
     public ObservableCollection<DayBar> DayBars { get; } = [];
+
+    /// <summary>Son 16 haftanın günlük ısı haritası (sütun = hafta, en son hücre bugün).</summary>
+    public ObservableCollection<DayBar> CalendarCells { get; } = [];
+
+    /// <summary>Kart şablonları "Panel.X" ile bağlanır; sabit yerleşimde içerik doğrudan bu VM olduğundan kendini döndürür.</summary>
+    public GamePanelViewModel Panel => this;
+
+    [ObservableProperty]
+    private string _thisMonthText = "—";
+
+    [ObservableProperty]
+    private string _last14DaysText = "—";
+
+    [ObservableProperty]
+    private string _playedDaysText = "";
+
+    // ---- sekmeler ----
+
+    /// <summary>Gizlenebilen sekmeler (ayarlar sayfası da bu listeyi gösterir).</summary>
+    public static IReadOnlyList<(string Key, string Title)> HideableTabs { get; } =
+    [
+        ("achievements", Loc.T("Başarımlar")),
+        ("gallery", Loc.T("Görseller")),
+        ("optiscaler", "OptiScaler"),
+        ("settings", Loc.T("Oyun ayarları")),
+    ];
+
+    public IReadOnlyList<DetailTab> Tabs { get; } =
+    [
+        new("general", Loc.T("Genel"), canHide: false),
+        new("achievements", Loc.T("Başarımlar"), canHide: true),
+        new("gallery", Loc.T("Görseller"), canHide: true),
+        new("optiscaler", "OptiScaler", canHide: true),
+        new("settings", Loc.T("Oyun ayarları"), canHide: true),
+    ];
+
+    [ObservableProperty]
+    private string _selectedTab = "general";
+
+    partial void OnSelectedTabChanged(string value)
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.IsSelected = tab.Key == value;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectTab(string? key)
+    {
+        if (key is not null && Tabs.FirstOrDefault(t => t.Key == key) is { IsVisible: true })
+        {
+            SelectedTab = key;
+        }
+    }
+
+    /// <summary>Menüden bir sekmenin görünürlüğü değişti: kaydet ve seçili sekme gizlendiyse Genel'e dön.</summary>
+    public void SaveTabVisibility()
+    {
+        var settings = _settingsService.Load();
+        settings.HiddenDetailTabs = Tabs.Where(t => t.CanHide && !t.IsEnabled).Select(t => t.Key).ToList();
+        _settingsService.Save(settings);
+        UpdateTabVisibility();
+    }
+
+    public void ResetTabVisibility()
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.IsEnabled = true;
+        }
+
+        SaveTabVisibility();
+    }
+
+    private void LoadTabVisibility()
+    {
+        var hidden = _settingsService.Load().HiddenDetailTabs ?? [];
+        foreach (var tab in Tabs)
+        {
+            tab.IsEnabled = !tab.CanHide || !hidden.Contains(tab.Key);
+        }
+
+        UpdateTabVisibility();
+    }
+
+    private void UpdateTabVisibility()
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.IsVisible = tab.IsEnabled && (tab.Key != "optiscaler" || IsOptiScalerEnabled);
+        }
+
+        if (Tabs.FirstOrDefault(t => t.Key == SelectedTab) is not { IsVisible: true })
+        {
+            SelectedTab = "general";
+        }
+
+        OnSelectedTabChanged(SelectedTab);
+    }
+
+    // ---- OptiScaler (şimdilik yalnızca arayüz: kurulum yok, değerler statik) ----
+
+    /// <summary>OptiScaler anahtarı. Henüz kurulum yapılmadığından yalnızca sekmeyi gösterir/gizler.</summary>
+    [ObservableProperty]
+    private bool _isOptiScalerEnabled;
+
+    partial void OnIsOptiScalerEnabledChanged(bool value)
+    {
+        UpdateTabVisibility();
+        if (value)
+        {
+            SelectedTab = "optiscaler";
+        }
+        else if (SettingsSubTab == "optiscaler")
+        {
+            SettingsSubTab = "info";
+        }
+    }
+
+    public string OptiScalerVersionText => "v0.7.9 · dxgi.dll";
+
+    public IReadOnlyList<OptiScalerOption> OptiScalerUpscaling { get; } =
+    [
+        new(Loc.T("DirectX 12 ölçekleyicisi"), "FSR 3.1", Loc.T("Oyunun DLSS / FSR / XeSS girdisi buna yönlendirilir.")),
+        new(Loc.T("DirectX 11 / Vulkan"), "XeSS 2.0"),
+        new(Loc.T("Kalite modu"), Loc.T("Dengeli (×1,7)")),
+        new(Loc.T("Çıkış ölçekleme"), Loc.T("Kapalı")),
+    ];
+
+    public IReadOnlyList<OptiScalerOption> OptiScalerFrameGen { get; } =
+    [
+        new(Loc.T("Kare üretimi türü"), "OptiFG (FSR 3.1 FG)"),
+        new(Loc.T("Kullanıcı arayüzü"), Loc.T("Ayrı yakala (HUDfix)")),
+        new("Fakenvapi / Reflex", Loc.T("Açık"), Loc.T("AMD ve Intel kartlarda Reflex desteği sağlar.")),
+    ];
+
+    public IReadOnlyList<OptiScalerOption> OptiScalerOther { get; } =
+    [
+        new("RCAS", Loc.T("Açık · 0,40"), Loc.T("Ölçekleme sonrası keskinleştirme")),
+        new(Loc.T("DLSS sahteciliği (DXGI)"), Loc.T("Açık")),
+        new(Loc.T("Oyun içi menü"), "Insert"),
+    ];
 
     public ObservableCollection<SessionRow> RecentSessions { get; } = [];
 
@@ -531,6 +748,36 @@ public sealed partial class GamePanelViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Gösterilen oyunun verisi başka bir yerde değişti (ayrıntı penceresi, eşleştirme, görsel sıkıştırma): başlık, kartlar ve
+    /// bağlı alanlar yeniden kurulur. Kullanıcının kaydedilmeyi bekleyen düzenlemesi varsa ona dokunulmaz.
+    /// </summary>
+    private void OnGameRefreshed(LibraryGameViewModel game)
+    {
+        if (!ReferenceEquals(game, _game) || _saveTimer.IsEnabled)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(Notes));
+        OnPropertyChanged(nameof(LaunchArguments));
+        OnPropertyChanged(nameof(WorkingDirectory));
+        OnPropertyChanged(nameof(LaunchViaSteam));
+        OnPropertyChanged(nameof(SteamAppIdText));
+        OnPropertyChanged(nameof(TrackedProcessName));
+        OnPropertyChanged(nameof(RunAsAdmin));
+        OnPropertyChanged(nameof(LaunchUri));
+        OnPropertyChanged(nameof(IsLaunchUriInvalid));
+        NotifyGameSettingsChanged();
+        RebuildStars();
+        RebuildTags();
+        RebuildGenres();
+        RebuildFacts();
+        RebuildGallery();
+        RebuildAbout();
+    }
+
     /// <summary>Falling asleep: a video must not keep playing behind a hidden window, and edits waiting for their save are written now.</summary>
     private void OnBackgroundModeChanged(bool asleep)
     {
@@ -572,6 +819,7 @@ public sealed partial class GamePanelViewModel : ObservableObject
         OnPropertyChanged(nameof(RunAsAdmin));
         OnPropertyChanged(nameof(LaunchUri));
         OnPropertyChanged(nameof(IsLaunchUriInvalid));
+        NotifyGameSettingsChanged();
         NewTag = "";
 
         RebuildStars();
@@ -639,6 +887,8 @@ public sealed partial class GamePanelViewModel : ObservableObject
         }
 
         AboutBlocks.Clear();
+        SetHeroClip(null);
+        Paginate();
 
         var gameId = _game?.Id ?? 0;
         if (_game is null || source.Length == 0)
@@ -673,6 +923,9 @@ public sealed partial class GamePanelViewModel : ObservableObject
             AboutBlocks.Insert(0, new AboutNotice(Loc.T(
                 "Bu açıklamadaki bazı görseller AVIF biçiminde ve bu bilgisayar onları gösteremiyor. Microsoft'un ücretsiz “AVIF Görüntü Uzantısı”nı yüklersen görünürler (yükledikten sonra oyunu yeniden seç).")));
         }
+
+        SetHeroClip(AboutBlocks.OfType<AboutClip>().FirstOrDefault(c => c.LocalPath is not null));
+        Paginate();
     }
 
     /// <summary>Parses the description into blocks (text, downloaded pictures, clips). Does disk checks: call it off the UI thread.</summary>
@@ -723,10 +976,24 @@ public sealed partial class GamePanelViewModel : ObservableObject
                     }
                     else
                     {
-                        blocks.Add(new AboutImage(local));
+                        blocks.Add(new AboutImage(local, ImageAspect(local)));
                     }
                 }
 
+                continue;
+            }
+
+            // "**…**" tek başına bir satırsa açıklamadaki kalın vurgu; satır içindeki işaretler yalnızca kaldırılır
+            if (line.Length > 4 && line.StartsWith("**", StringComparison.Ordinal) && line.EndsWith("**", StringComparison.Ordinal)
+                && line.IndexOf("**", 2, StringComparison.Ordinal) == line.Length - 2)
+            {
+                blocks.Add(new AboutText(AboutBlockKind.Emphasis, line[2..^2].Trim()));
+                continue;
+            }
+
+            line = line.Replace("**", "", StringComparison.Ordinal);
+            if (line.Length == 0)
+            {
                 continue;
             }
 
@@ -745,6 +1012,23 @@ public sealed partial class GamePanelViewModel : ObservableObject
         }
 
         return (blocks, needsAvifExtension);
+    }
+
+    /// <summary>Görselin yükseklik/genişlik oranı (sayfalamada yükseklik tahmini için); okunamazsa 16:9.</summary>
+    private static double ImageAspect(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(stream,
+                System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation | System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile,
+                System.Windows.Media.Imaging.BitmapCacheOption.None).Frames[0];
+            return frame.PixelWidth > 0 ? (double)frame.PixelHeight / frame.PixelWidth : 0.5625;
+        }
+        catch (Exception)
+        {
+            return 0.5625;
+        }
     }
 
     /// <summary>Opens the Microsoft Store page of the AVIF Image Extension.</summary>
@@ -889,6 +1173,7 @@ public sealed partial class GamePanelViewModel : ObservableObject
 
         TrailerThumbnailUrl = thumb;
         OnPropertyChanged(nameof(HasGallery));
+        Paginate(); // fragman ve ekran görüntüleri dergi yayılımında da yer alır
     }
 
     private void RebuildFacts()
@@ -1001,26 +1286,57 @@ public sealed partial class GamePanelViewModel : ObservableObject
 
         try
         {
-            var activity = await _history.GetActivityAsync(game.Id, 14, 3);
+            const int calendarDays = 16 * 7;
+            var activity = await _history.GetActivityAsync(game.Id, calendarDays, 5);
             if (_game?.Id != game.Id)
             {
                 return;
             }
 
-            DayBars.Clear();
-            var max = activity.DailyMinutes.Count > 0 ? activity.DailyMinutes.Max() : 0;
             var today = DateTime.Now.Date;
-            for (var i = 0; i < activity.DailyMinutes.Count; i++)
+            var daily = activity.DailyMinutes;
+            var max = daily.Count > 0 ? daily.Max() : 0;
+
+            static int LevelOf(double minutes) => minutes <= 0 ? 0 : minutes < 40 ? 1 : minutes < 100 ? 2 : 3;
+            string TipOf(DateTime date, double minutes) => minutes > 0
+                ? $"{date.ToString("d MMM ddd", Turkish)} · {TimeText.Duration((long)(minutes * 60))}"
+                : $"{date.ToString("d MMM ddd", Turkish)} · {Loc.T("oynanmadı")}";
+
+            CalendarCells.Clear();
+            var monthMinutes = 0.0;
+            var playedDays = 0;
+            for (var i = 0; i < daily.Count; i++)
             {
-                var date = today.AddDays(i - (activity.DailyMinutes.Count - 1));
-                var minutes = activity.DailyMinutes[i];
-                var height = max > 0 ? Math.Max(2, minutes / max * MaxBarHeight) : 2;
-                DayBars.Add(new DayBar(
-                    i % 2 == 0 ? date.Day.ToString(Turkish) : "",
-                    height,
-                    i == activity.DailyMinutes.Count - 1,
-                    $"{date.ToString("d MMM", Turkish)}: {TimeText.Duration((long)(minutes * 60))}"));
+                var date = today.AddDays(i - (daily.Count - 1));
+                var minutes = daily[i];
+                if (date.Month == today.Month && date.Year == today.Year)
+                {
+                    monthMinutes += minutes;
+                }
+
+                if (minutes > 0)
+                {
+                    playedDays++;
+                }
+
+                CalendarCells.Add(new DayBar("", 0, i == daily.Count - 1, TipOf(date, minutes), LevelOf(minutes)));
             }
+
+            DayBars.Clear();
+            var last14 = 0.0;
+            var start = Math.Max(0, daily.Count - 14);
+            for (var i = start; i < daily.Count; i++)
+            {
+                var date = today.AddDays(i - (daily.Count - 1));
+                var minutes = daily[i];
+                last14 += minutes;
+                var height = max > 0 ? Math.Max(2, minutes / max * MaxBarHeight) : 2;
+                DayBars.Add(new DayBar(date.Day.ToString(Turkish), height, i == daily.Count - 1, TipOf(date, minutes), LevelOf(minutes)));
+            }
+
+            ThisMonthText = TimeText.Duration((long)(monthMinutes * 60));
+            Last14DaysText = TimeText.Duration((long)(last14 * 60));
+            PlayedDaysText = Loc.F("{0} günde oynandı", playedDays);
 
             RecentSessions.Clear();
             foreach (var session in activity.RecentSessions)
@@ -1231,7 +1547,7 @@ public sealed partial class GamePanelViewModel : ObservableObject
         {
             if (used.Add(definition.Id))
             {
-                result.Add((definition.Id, definition.Title, definition.Size, false, 0, 0));
+                result.Add((definition.Id, definition.Title, definition.Size, DefaultHiddenCards.Contains(definition.Id), 0, 0));
             }
         }
 
@@ -1373,6 +1689,11 @@ public sealed partial class GamePanelViewModel : ObservableObject
 
     partial void OnIsEditingLayoutChanged(bool value)
     {
+        if (value)
+        {
+            SelectedTab = "general";
+        }
+
         foreach (var card in Cards)
         {
             card.RefreshShown();

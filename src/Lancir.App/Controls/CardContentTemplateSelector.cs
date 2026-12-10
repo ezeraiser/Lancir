@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using Lancir.App.ViewModels;
 
@@ -9,12 +9,17 @@ public sealed class CardContentTemplateSelector : DataTemplateSelector
 {
     public override DataTemplate? SelectTemplate(object? item, DependencyObject container)
     {
-        if (item is not DetailCardViewModel card)
+        var id = item switch
+        {
+            DetailCardViewModel card => card.Id,
+            _ => null,
+        };
+        if (id is null)
         {
             return null;
         }
 
-        var key = $"Card.{card.Id}";
+        var key = $"Card.{id}";
         return (container as FrameworkElement)?.TryFindResource(key) as DataTemplate
                ?? Application.Current.TryFindResource(key) as DataTemplate;
     }

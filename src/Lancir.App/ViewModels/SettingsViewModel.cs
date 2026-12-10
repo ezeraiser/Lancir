@@ -1,4 +1,4 @@
-using Lancir.Core.Models;
+﻿using Lancir.Core.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Lancir.Core.Data;
 using System.IO;
@@ -46,8 +46,34 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
         var saved = settingsService.Load().Language;
         _selectedLanguage = LanguageOptions.FirstOrDefault(o => o.Code == saved) ?? LanguageOptions[0];
-        LoadCardRows();
+        LoadDetailTabs();
         LoadLibrarySwitches();
+        LoadPerformanceSettings();
+        settingsService.SettingsChanged += OnSettingsChangedElsewhere;
+    }
+
+    /// <summary>
+    /// Ayarlar başka bir yerden (detay paneli, pencere, kütüphane) değişince bu sayfadaki anında kaydedilen alanlar
+    /// tazelenir. Elle "Kaydet" gerektiren API anahtarları yazılmakta olan değeri silmemek için yenilenmez.
+    /// </summary>
+    private void OnSettingsChangedElsewhere()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(new Action(OnSettingsChangedElsewhere));
+            return;
+        }
+
+        var settings = _settingsService.Load();
+        LoadDetailTabs();
+        LoadLibrarySwitches();
+        LoadPerformanceSettings();
+        LoadMemorySettings(settings);
+        LoadTrackingSettings(settings);
+        LoadWindowSettings(settings);
+        LoadImageSettings(settings);
+        LoadClipSettings(settings);
     }
 
     public IReadOnlyList<LanguageOption> LanguageOptions { get; }
@@ -110,7 +136,125 @@ public sealed partial class SettingsViewModel : ViewModelBase
         LibraryViewModel.NotifyScopeSettingsChanged();
     }
 
-    /// <summary>The section (tab) shown in Settings; the folder scan is the sixth.</summary>
+    // ---- performance monitoring settings ----
+
+    [ObservableProperty]
+    private bool _performanceMonitoringEnabled = true;
+
+    [ObservableProperty]
+    private bool _performanceOverlayEnabled = false;
+
+    [ObservableProperty]
+    private string _performanceOverlayPosition = "TopLeft";
+
+    [ObservableProperty]
+    private double _performanceOverlayOpacity = 0.80;
+
+    [ObservableProperty]
+    private double _performanceOverlayScale = 1.0;
+
+    public IReadOnlyList<IntOption> PerformanceOverlayPositionOptions { get; } =
+    [
+        new(0, Loc.T("Sol üst")),
+        new(1, Loc.T("Sağ üst")),
+        new(2, Loc.T("Sol alt")),
+        new(3, Loc.T("Sağ alt")),
+    ];
+
+    public IReadOnlyList<IntOption> PerformanceOverlayScaleOptions { get; } =
+    [
+        new(75, Loc.T("%75")),
+        new(100, Loc.T("%100")),
+        new(125, Loc.T("%125")),
+    ];
+
+    private int _selectedPerformanceOverlayPositionIndex;
+    private int _selectedPerformanceOverlayScaleIndex;
+
+    public int SelectedPerformanceOverlayPositionIndex
+    {
+        get => _selectedPerformanceOverlayPositionIndex;
+        set
+        {
+            if (_selectedPerformanceOverlayPositionIndex != value)
+            {
+                _selectedPerformanceOverlayPositionIndex = value;
+                PerformanceOverlayPosition = PerformanceOverlayPositionOptions[value].Label;
+                OnPropertyChanged();
+                SavePerformanceSettings();
+            }
+        }
+    }
+
+    public int SelectedPerformanceOverlayScaleIndex
+    {
+        get => _selectedPerformanceOverlayScaleIndex;
+        set
+        {
+            if (_selectedPerformanceOverlayScaleIndex != value)
+            {
+                _selectedPerformanceOverlayScaleIndex = value;
+                PerformanceOverlayScale = PerformanceOverlayScaleOptions[value].Value / 100.0;
+                OnPropertyChanged();
+                SavePerformanceSettings();
+            }
+        }
+    }
+
+    private bool _loadingPerformanceSettings;
+
+    partial void OnPerformanceMonitoringEnabledChanged(bool value) => SavePerformanceSettings();
+
+    partial void OnPerformanceOverlayEnabledChanged(bool value) => SavePerformanceSettings();
+
+    partial void OnPerformanceOverlayPositionChanged(string value) => SavePerformanceSettings();
+
+    partial void OnPerformanceOverlayOpacityChanged(double value) => SavePerformanceSettings();
+
+    partial void OnPerformanceOverlayScaleChanged(double value) => SavePerformanceSettings();
+
+    private void LoadPerformanceSettings()
+    {
+        var settings = _settingsService.Load();
+        _loadingPerformanceSettings = true;
+        PerformanceMonitoringEnabled = settings.PerformanceMonitoringEnabled;
+        PerformanceOverlayEnabled = settings.PerformanceOverlayEnabled;
+        PerformanceOverlayPosition = settings.PerformanceOverlayPosition;
+        PerformanceOverlayOpacity = settings.PerformanceOverlayOpacity;
+        PerformanceOverlayScale = settings.PerformanceOverlayScale;
+
+        // Seçili index'i eşle
+        SelectedPerformanceOverlayPositionIndex = PerformanceOverlayPositionOptions
+            .Select((o, i) => new { o, i })
+            .FirstOrDefault(x => x.o.Label == settings.PerformanceOverlayPosition)?.i ?? 0;
+        SelectedPerformanceOverlayScaleIndex = PerformanceOverlayScaleOptions
+            .Select((o, i) => new { o, i })
+            .FirstOrDefault(x => Math.Abs(x.o.Value / 100.0 - settings.PerformanceOverlayScale) < 0.001)?.i ?? 1;
+
+        _loadingPerformanceSettings = false;
+    }
+
+    private void SavePerformanceSettings()
+    {
+        if (_loadingPerformanceSettings)
+        {
+            return;
+        }
+
+        var settings = _settingsService.Load();
+        settings.PerformanceMonitoringEnabled = PerformanceMonitoringEnabled;
+        settings.PerformanceOverlayEnabled = PerformanceOverlayEnabled;
+        settings.PerformanceOverlayPosition = PerformanceOverlayPosition;
+        settings.PerformanceOverlayOpacity = PerformanceOverlayOpacity;
+        settings.PerformanceOverlayScale = PerformanceOverlayScale;
+        _settingsService.Save(settings);
+    }
+
+    /// <summary>
+    /// Ayarlar sol menüsündeki sıra (grup başlıkları da sayılır): 0 Uygulama, 1 Genel, 2 Görünüm, 3 Başarımlar, 4 Kütüphane,
+    /// 5 Steam, 6 Görsel kaynakları, 7 Klasör Tara, 8 İşler, 9 Sistem, 10 Performans, 11 Performans İzleme, 12 Yedekleme,
+    /// 13 Gelişmiş, 14 Debug Konsol. SettingsView.xaml'deki sekme sırası değişirse burası da güncellenmelidir.
+    /// </summary>
     public const int ScanSectionIndex = 7;
 
     public BackupViewModel Backup { get; }
@@ -118,118 +262,530 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public MatchJobViewModel MatchJob { get; }
 
     [ObservableProperty]
-    private int _selectedSectionIndex;
+    private int _selectedSectionIndex = 1; // 0 bir grup başlığı; açılışta "Genel"
 
-    // ---- default card layout of the game details panel ----
+    // ---- oyun detay paneli sekmeleri (panelin göz menüsüyle aynı ayar) ----
 
-    public IReadOnlyList<CardSizeOption> CardSizeOptions { get; } =
-    [
-        new(CardSize.Full, 0, Loc.T("Tam genişlik")),
-        .. Enumerable.Range(1, 10).Select(n => new CardSizeOption(CardSize.Auto, n, n == 1 ? Loc.T("1 sütun") : Loc.F("{0} sütun", n))),
-        new(CardSize.Left, 1, Loc.T("Sola sabitle")),
-        new(CardSize.Right, 1, Loc.T("Sağa sabitle")),
-    ];
+    public ObservableCollection<DetailTab> DetailTabRows { get; } = [];
 
-    private CardSizeOption OptionFor(CardSize size, int span) =>
-        size == CardSize.Full && span == 0
-            ? CardSizeOptions[0]
-            : size is CardSize.Left or CardSize.Right
-                ? CardSizeOptions.First(o => o.Size == size)
-                : CardSizeOptions.First(o => o.Size == CardSize.Auto && o.Span == Math.Clamp(span == 0 ? 1 : span, 1, 10));
+    private bool _loadingTabs;
 
-    public ObservableCollection<CardLayoutRow> DefaultCardRows { get; } = [];
-
-    public IReadOnlyList<IntOption> CardColumnOptions => GamePanelViewModel.CardColumnOptions;
-
-    public IReadOnlyList<IntOption> GalleryColumnOptions => GamePanelViewModel.GalleryColumnOptions;
-
+    /// <summary>Detay panelinin başlığında oyunun klibi arka planda döner.</summary>
     [ObservableProperty]
-    private int _defaultCardColumns;
+    private bool _animatedPanelHeader = true;
 
-    [ObservableProperty]
-    private int _defaultGalleryColumns = 2;
-
-    partial void OnDefaultCardColumnsChanged(int value) => SaveCardRows();
-
-    partial void OnDefaultGalleryColumnsChanged(int value) => SaveCardRows();
-
-    private bool _loadingCardRows;
-
-    private void LoadCardRows()
+    partial void OnAnimatedPanelHeaderChanged(bool value)
     {
-        _loadingCardRows = true;
-        DefaultCardRows.Clear();
-        var loaded = _settingsService.Load();
-        DefaultCardColumns = loaded.DefaultCardOptions.Columns;
-        DefaultGalleryColumns = Math.Clamp(loaded.DefaultCardOptions.GalleryColumns, 2, 10);
-        var saved = loaded.DetailCards;
-        var used = new HashSet<string>();
-        foreach (var item in saved)
+        if (_loadingTabs)
         {
-            var definition = GamePanelViewModel.DefaultCards.FirstOrDefault(d => d.Id == item.Id);
-            if (definition.Id is not null && used.Add(item.Id) && Enum.TryParse<CardSize>(item.Size, out var size))
+            return;
+        }
+
+        var settings = _settingsService.Load();
+        settings.AnimatedPanelHeader = value;
+        _settingsService.Save(settings);
+    }
+
+    /// <summary>Steam dışı oyunlarda yerel başarım dosyalarını oku.</summary>
+    [ObservableProperty]
+    private bool _readLocalAchievements = true;
+
+    /// <summary>Oynarken açılan başarım için köşede bildirim.</summary>
+    [ObservableProperty]
+    private bool _achievementNotifications = true;
+
+    // ---- başarım bildirimi ayarları ve geçmişi ----
+
+    private static readonly string[] ToastPositions = ToastSettings.Positions;
+
+    public IReadOnlyList<string> ToastPositionNames { get; } =
+        [Loc.T("Sağ alt"), Loc.T("Sol alt"), Loc.T("Sağ üst"), Loc.T("Sol üst"), Loc.T("Üst orta"), Loc.T("Alt orta"), Loc.T("Ekran ortası")];
+
+    [ObservableProperty]
+    private double _toastScale = 100;
+
+    [ObservableProperty]
+    private double _toastVolume = 100;
+
+    public string ToastScaleText => $"%{(int)ToastScale}";
+
+    public string ToastVolumeText => $"%{(int)ToastVolume}";
+
+    partial void OnToastScaleChanged(double value)
+    {
+        OnPropertyChanged(nameof(ToastScaleText));
+        SaveToastSettings();
+    }
+
+    partial void OnToastVolumeChanged(double value)
+    {
+        OnPropertyChanged(nameof(ToastVolumeText));
+        SaveToastSettings();
+    }
+
+    [ObservableProperty]
+    private int _toastPositionIndex;
+
+    [ObservableProperty]
+    private double _toastSeconds = 6;
+
+    [ObservableProperty]
+    private bool _toastSound = true;
+
+    [ObservableProperty]
+    private bool _rareHighlight = true;
+
+    public string ToastSecondsText => Loc.F("{0} sn", (int)ToastSeconds);
+
+    [ObservableProperty]
+    private double _toastWidth = 340;
+
+    [ObservableProperty]
+    private double _toastOpacity = 95;
+
+    [ObservableProperty]
+    private string _toastBackground = "#181A1F";
+
+    [ObservableProperty]
+    private string _toastFont = "";
+
+    [ObservableProperty]
+    private string _toastSoundFile = "";
+
+    [ObservableProperty]
+    private bool _recentHotkey = true;
+
+    [ObservableProperty]
+    private int _toastStyleIndex;
+
+    public IReadOnlyList<string> ToastStyleNames { get; } = Views.AchievementToast.StyleIds.Select(Views.AchievementToast.StyleName).ToList();
+
+    partial void OnToastStyleIndexChanged(int value) => SaveToastSettings();
+
+    [ObservableProperty]
+    private int _panelDensityIndex;
+
+    public IReadOnlyList<string> PanelDensityNames { get; } = [Loc.T("Normal"), Loc.T("Kompakt")];
+
+    [ObservableProperty]
+    private double _panelZoom = 100;
+
+    [ObservableProperty]
+    private double _panelOpacity = 100;
+
+    public string PanelZoomText => $"%{(int)PanelZoom}";
+
+    public string PanelOpacityText => $"%{(int)PanelOpacity}";
+
+    partial void OnPanelDensityIndexChanged(int value) => SaveToastSettings();
+
+    partial void OnPanelZoomChanged(double value)
+    {
+        OnPropertyChanged(nameof(PanelZoomText));
+        SaveToastSettings();
+    }
+
+    partial void OnPanelOpacityChanged(double value)
+    {
+        OnPropertyChanged(nameof(PanelOpacityText));
+        SaveToastSettings();
+    }
+
+    [ObservableProperty]
+    private bool _progressNotifications = true;
+
+    [ObservableProperty]
+    private int _progressStepIndex;
+
+    [ObservableProperty]
+    private bool _achievementScreenshot;
+
+    [ObservableProperty]
+    private string _rareSoundFile = "";
+
+    [ObservableProperty]
+    private string _completeSoundFile = "";
+
+    /// <summary>İlerleme bildirimi aralıkları (yüzde).</summary>
+    public static readonly int[] ProgressSteps = [10, 25, 50];
+
+    public IReadOnlyList<string> ProgressStepNames { get; } = ["%10", "%25", "%50"];
+
+    public string RareSoundFileText =>
+        string.IsNullOrWhiteSpace(RareSoundFile) ? Loc.T("Normal ses") : System.IO.Path.GetFileName(RareSoundFile);
+
+    public string CompleteSoundFileText =>
+        string.IsNullOrWhiteSpace(CompleteSoundFile) ? Loc.T("Normal ses") : System.IO.Path.GetFileName(CompleteSoundFile);
+
+    partial void OnProgressNotificationsChanged(bool value) => SaveToastSettings();
+
+    partial void OnProgressStepIndexChanged(int value) => SaveToastSettings();
+
+    partial void OnAchievementScreenshotChanged(bool value) => SaveToastSettings();
+
+    partial void OnRareSoundFileChanged(string value)
+    {
+        OnPropertyChanged(nameof(RareSoundFileText));
+        SaveToastSettings();
+    }
+
+    partial void OnCompleteSoundFileChanged(string value)
+    {
+        OnPropertyChanged(nameof(CompleteSoundFileText));
+        SaveToastSettings();
+    }
+
+    private static string? PickSound()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = Loc.T("Ses dosyası") + " (*.wav;*.mp3;*.ogg;*.flac;*.m4a;*.aac)|*.wav;*.mp3;*.ogg;*.flac;*.m4a;*.aac",
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    [RelayCommand]
+    private void PickRareSound()
+    {
+        if (PickSound() is { } file)
+        {
+            RareSoundFile = file;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearRareSound() => RareSoundFile = "";
+
+    [RelayCommand]
+    private void PickCompleteSound()
+    {
+        if (PickSound() is { } file)
+        {
+            CompleteSoundFile = file;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearCompleteSound() => CompleteSoundFile = "";
+
+    /// <summary>Yazı tipi seçenekleri: ilk öğe uygulamanın yazı tipi (boş değer).</summary>
+    public IReadOnlyList<string> ToastFonts { get; } =
+        new[] { "" }.Concat(System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source).OrderBy(n => n)).ToList();
+
+    /// <summary>Hazır arka plan renkleri.</summary>
+    public IReadOnlyList<string> ToastColors { get; } = ["#181A1F", "#0F2A3F", "#2B1B3D", "#3A1F1F", "#1F3326", "#F2F2F2"];
+
+    public string ToastWidthText => Loc.F("{0} px", (int)ToastWidth);
+
+    public string ToastOpacityText => $"%{(int)ToastOpacity}";
+
+    public string ToastSoundFileText =>
+        string.IsNullOrWhiteSpace(ToastSoundFile) ? Loc.T("Windows sesi") : System.IO.Path.GetFileName(ToastSoundFile);
+
+    partial void OnToastWidthChanged(double value)
+    {
+        OnPropertyChanged(nameof(ToastWidthText));
+        SaveToastSettings();
+    }
+
+    partial void OnToastOpacityChanged(double value)
+    {
+        OnPropertyChanged(nameof(ToastOpacityText));
+        SaveToastSettings();
+    }
+
+    partial void OnToastBackgroundChanged(string value) => SaveToastSettings();
+
+    partial void OnToastFontChanged(string value) => SaveToastSettings();
+
+    partial void OnToastSoundFileChanged(string value)
+    {
+        OnPropertyChanged(nameof(ToastSoundFileText));
+        SaveToastSettings();
+    }
+
+    partial void OnRecentHotkeyChanged(bool value) => SaveToastSettings();
+
+    [RelayCommand]
+    private void PickToastColor(string color) => ToastBackground = color;
+
+    [RelayCommand]
+    private void PickToastSound()
+    {
+        if (PickSound() is { } file)
+        {
+            ToastSoundFile = file;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearToastSound() => ToastSoundFile = "";
+
+    /// <summary>Başarım sorununu bildirmek için seçili oyunun ayarları, günlük ve başarım dosyaları tek zip'te toplanır.</summary>
+    [RelayCommand]
+    private void CreateAchievementReport()
+    {
+        var path = Services.AchievementReport.Create();
+        if (path is not null)
+        {
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+        }
+    }
+
+    partial void OnToastPositionIndexChanged(int value) => SaveToastSettings();
+
+    partial void OnToastSecondsChanged(double value)
+    {
+        OnPropertyChanged(nameof(ToastSecondsText));
+        SaveToastSettings();
+    }
+
+    partial void OnToastSoundChanged(bool value) => SaveToastSettings();
+
+    partial void OnRareHighlightChanged(bool value) => SaveToastSettings();
+
+    private void SaveToastSettings()
+    {
+        if (_loadingTabs)
+        {
+            return;
+        }
+
+        var settings = _settingsService.Load();
+        settings.AchievementToastPosition = ToastPositions[Math.Clamp(ToastPositionIndex, 0, ToastPositions.Length - 1)];
+        settings.AchievementToastSeconds = (int)Math.Round(ToastSeconds);
+        settings.AchievementToastScale = (int)Math.Round(ToastScale);
+        settings.AchievementToastVolume = (int)Math.Round(ToastVolume);
+        settings.AchievementToastSound = ToastSound;
+        settings.AchievementRareHighlight = RareHighlight;
+        settings.AchievementToastWidth = (int)Math.Round(ToastWidth);
+        settings.AchievementToastOpacity = (int)Math.Round(ToastOpacity);
+        settings.AchievementToastBackground = ToastBackground;
+        settings.AchievementToastFont = ToastFont ?? "";
+        settings.AchievementToastSoundFile = ToastSoundFile ?? "";
+        settings.AchievementRecentHotkey = RecentHotkey;
+        settings.AchievementToastStyle = Views.AchievementToast.StyleIds[Math.Clamp(ToastStyleIndex, 0, Views.AchievementToast.StyleIds.Length - 1)];
+        settings.AchievementPanelDensity = PanelDensityIndex == 1 ? "Compact" : "Normal";
+        settings.AchievementPanelZoom = (int)Math.Round(PanelZoom);
+        settings.AchievementPanelOpacity = (int)Math.Round(PanelOpacity);
+        settings.AchievementProgressNotifications = ProgressNotifications;
+        settings.AchievementProgressStep = ProgressSteps[Math.Clamp(ProgressStepIndex, 0, ProgressSteps.Length - 1)];
+        settings.AchievementScreenshot = AchievementScreenshot;
+        settings.AchievementRareSoundFile = RareSoundFile ?? "";
+        settings.AchievementCompleteSoundFile = CompleteSoundFile ?? "";
+        _settingsService.Save(settings);
+    }
+
+    // ---- Başarımlar > Kaynaklar ----
+
+    public ObservableCollection<AchievementSourceRow> AchievementSources { get; } = [];
+
+    public ObservableCollection<string> CustomAchievementFolders { get; } = [];
+
+    [ObservableProperty]
+    private bool _hasCustomFolders;
+
+    /// <summary>Bulunan kaynakların özeti (ör. "4 kaynak bulundu, 9 oyun kaydı").</summary>
+    [ObservableProperty]
+    private string _achievementSourcesSummary = "";
+
+    private void LoadAchievementSources()
+    {
+        var settings = _settingsService.Load();
+        LocalAchievements.Configure(settings.DisabledAchievementSources, settings.AchievementCustomFolders);
+        var wasLoading = _loadingTabs;
+        _loadingTabs = true;
+        AchievementSources.Clear();
+        var infos = LocalAchievements.DetectSources();
+        foreach (var i in infos)
+        {
+            var status = !i.Found ? Loc.T("bulunamadı") : Loc.F("{0} oyun kaydı", i.GameCount);
+            AchievementSources.Add(new AchievementSourceRow(i.Name, i.Location, i.Found, status, i.Enabled, _ => SaveAchievementSources()));
+        }
+
+        CustomAchievementFolders.Clear();
+        foreach (var folder in settings.AchievementCustomFolders ?? [])
+        {
+            CustomAchievementFolders.Add(folder);
+        }
+
+        HasCustomFolders = CustomAchievementFolders.Count > 0;
+        var found = infos.Count(i => i.Found);
+        AchievementSourcesSummary = Loc.F("{0} kaynak bulundu, toplam {1} oyun kaydı", found, infos.Where(i => i.Found).Sum(i => i.GameCount));
+        _loadingTabs = wasLoading;
+    }
+
+    private void SaveAchievementSources()
+    {
+        if (_loadingTabs)
+        {
+            return;
+        }
+
+        var settings = _settingsService.Load();
+        settings.DisabledAchievementSources = AchievementSources.Where(r => !r.IsEnabled).Select(r => r.Name).ToList();
+        settings.AchievementCustomFolders = CustomAchievementFolders.ToList();
+        _settingsService.Save(settings);
+    }
+
+    [RelayCommand]
+    private void RefreshAchievementSources() => LoadAchievementSources();
+
+    [RelayCommand]
+    private void AddCustomAchievementFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Başarım klasörü seç (içinde oyun kimliği klasörleri olmalı)") };
+        if (dialog.ShowDialog() != true || CustomAchievementFolders.Contains(dialog.FolderName, StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        CustomAchievementFolders.Add(dialog.FolderName);
+        SaveAchievementSources();
+        LoadAchievementSources();
+    }
+
+    [RelayCommand]
+    private void RemoveCustomAchievementFolder(string? folder)
+    {
+        if (folder is null)
+        {
+            return;
+        }
+
+        CustomAchievementFolders.Remove(folder);
+        SaveAchievementSources();
+        LoadAchievementSources();
+    }
+
+    [RelayCommand]
+    private void TestAchievementToast() => Views.AchievementToast.ShowSample();
+
+    /// <summary>Tüm oyunlarda son açılan başarımlar (geçmişten).</summary>
+    public ObservableCollection<RecentAchievementRow> RecentAchievements { get; } = [];
+
+    [ObservableProperty]
+    private bool _hasRecentAchievements;
+
+    private void LoadRecentAchievements()
+    {
+        RecentAchievements.Clear();
+        foreach (var e in AchievementHistory.Recent(20))
+        {
+            var source = e.Source switch
             {
-                AddCardRow(definition.Id, definition.Title, size, !item.Hidden, item.Span);
+                "manual" => Loc.T("elle"),
+                "ubisoft" => "Ubisoft",
+                _ => Loc.T("yerel"),
+            };
+            var game = string.IsNullOrWhiteSpace(e.Game) ? Loc.T("Bilinmeyen oyun") : e.Game;
+            RecentAchievements.Add(new RecentAchievementRow(e.Name, $"{game} · {source}", TimeText.Relative(e.UnlockedUtc), e.IconUrl));
+        }
+
+        HasRecentAchievements = RecentAchievements.Count > 0;
+    }
+
+    partial void OnReadLocalAchievementsChanged(bool value)
+    {
+        if (!_loadingTabs)
+        {
+            var settings = _settingsService.Load();
+            settings.ReadLocalAchievements = value;
+            _settingsService.Save(settings);
+        }
+    }
+
+    partial void OnAchievementNotificationsChanged(bool value)
+    {
+        if (!_loadingTabs)
+        {
+            var settings = _settingsService.Load();
+            settings.AchievementNotifications = value;
+            _settingsService.Save(settings);
+        }
+    }
+
+    private bool _historyHooked;
+
+    private void LoadDetailTabs()
+    {
+        _loadingTabs = true;
+        AnimatedPanelHeader = _settingsService.Load().AnimatedPanelHeader;
+        ReadLocalAchievements = _settingsService.Load().ReadLocalAchievements;
+        var toast = _settingsService.Load();
+        ToastPositionIndex = Math.Max(0, Array.IndexOf(ToastPositions, toast.AchievementToastPosition));
+        ToastSeconds = Math.Clamp(toast.AchievementToastSeconds, 2, 30);
+        ToastScale = Math.Clamp(toast.AchievementToastScale, 70, 150);
+        ToastVolume = Math.Clamp(toast.AchievementToastVolume, 0, 100);
+        ToastSound = toast.AchievementToastSound;
+        RareHighlight = toast.AchievementRareHighlight;
+        ToastWidth = Math.Clamp(toast.AchievementToastWidth, 260, 520);
+        ToastOpacity = Math.Clamp(toast.AchievementToastOpacity, 40, 100);
+        ToastBackground = string.IsNullOrWhiteSpace(toast.AchievementToastBackground) ? "#181A1F" : toast.AchievementToastBackground;
+        ToastFont = toast.AchievementToastFont ?? "";
+        ToastSoundFile = toast.AchievementToastSoundFile ?? "";
+        RecentHotkey = toast.AchievementRecentHotkey;
+        ToastStyleIndex = Math.Max(0, Array.IndexOf(Views.AchievementToast.StyleIds, toast.AchievementToastStyle));
+        PanelDensityIndex = toast.AchievementPanelDensity == "Compact" ? 1 : 0;
+        PanelZoom = Math.Clamp(toast.AchievementPanelZoom, 80, 125);
+        PanelOpacity = Math.Clamp(toast.AchievementPanelOpacity, 20, 100);
+        ProgressNotifications = toast.AchievementProgressNotifications;
+        ProgressStepIndex = Math.Max(0, Array.IndexOf(ProgressSteps, toast.AchievementProgressStep));
+        AchievementScreenshot = toast.AchievementScreenshot;
+        RareSoundFile = toast.AchievementRareSoundFile ?? "";
+        CompleteSoundFile = toast.AchievementCompleteSoundFile ?? "";
+        if (!_historyHooked)
+        {
+            _historyHooked = true;
+            AchievementHistory.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(LoadRecentAchievements);
+        }
+
+        LoadRecentAchievements();
+        LoadAchievementSources();
+        AchievementNotifications = _settingsService.Load().AchievementNotifications;
+        var hidden = _settingsService.Load().HiddenDetailTabs ?? [];
+        if (DetailTabRows.Count == 0)
+        {
+            foreach (var (key, title) in GamePanelViewModel.HideableTabs)
+            {
+                var row = new DetailTab(key, title, canHide: true);
+                row.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(DetailTab.IsEnabled))
+                    {
+                        SaveDetailTabs();
+                    }
+                };
+                DetailTabRows.Add(row);
             }
         }
 
-        foreach (var definition in GamePanelViewModel.DefaultCards.Where(d => used.Add(d.Id)))
+        foreach (var row in DetailTabRows)
         {
-            AddCardRow(definition.Id, definition.Title, definition.Size, true, 0);
+            row.IsEnabled = !hidden.Contains(row.Key);
         }
 
-        _loadingCardRows = false;
+        _loadingTabs = false;
     }
 
-    private void AddCardRow(string id, string title, CardSize size, bool visible, int span)
+    private void SaveDetailTabs()
     {
-        var row = new CardLayoutRow(id, title, OptionFor(size, span), visible);
-        row.PropertyChanged += (_, _) => SaveCardRows();
-        DefaultCardRows.Add(row);
-    }
-
-    private void SaveCardRows()
-    {
-        if (_loadingCardRows)
+        if (_loadingTabs)
         {
             return;
         }
 
         var settings = _settingsService.Load();
-        settings.DefaultCardOptions = new CardViewOptions { Columns = DefaultCardColumns, GalleryColumns = DefaultGalleryColumns };
-        settings.DetailCards = DefaultCardRows.Select(r => new DetailCardSetting { Id = r.Id, Size = r.SelectedSize.Size.ToString(), Hidden = !r.IsVisible, Span = r.SelectedSize.Span }).ToList();
+        settings.HiddenDetailTabs = DetailTabRows.Where(r => !r.IsEnabled).Select(r => r.Key).ToList();
         _settingsService.Save(settings);
-        GamePanelViewModel.NotifyDefaultLayoutChanged();
     }
 
     [RelayCommand]
-    private void MoveCardRowUp(CardLayoutRow row) => MoveCardRow(row, -1);
-
-    [RelayCommand]
-    private void MoveCardRowDown(CardLayoutRow row) => MoveCardRow(row, 1);
-
-    private void MoveCardRow(CardLayoutRow row, int step)
-    {
-        var from = DefaultCardRows.IndexOf(row);
-        var to = from + step;
-        if (from < 0 || to < 0 || to >= DefaultCardRows.Count)
-        {
-            return;
-        }
-
-        DefaultCardRows.Move(from, to);
-        SaveCardRows();
-    }
-
-    [RelayCommand]
-    private void ResetDefaultCardLayout()
+    private void ResetDetailTabs()
     {
         var settings = _settingsService.Load();
-        settings.DetailCards = [];
-        settings.DefaultCardOptions = new CardViewOptions();
+        settings.HiddenDetailTabs = [];
         _settingsService.Save(settings);
-        LoadCardRows();
-        GamePanelViewModel.NotifyDefaultLayoutChanged();
     }
 
     [ObservableProperty]
@@ -1114,3 +1670,6 @@ public sealed record ImageQualityOption(int Quality, string Label);
 public sealed record OptimizationRow(string Game, string When, string Last, string Total);
 
 public sealed record ClipQualityOption(ClipQualityPreset Preset, string Label);
+
+/// <summary>Ayarlar'daki "son açılan başarımlar" satırı.</summary>
+public sealed record RecentAchievementRow(string Name, string Detail, string When, string? IconUrl);

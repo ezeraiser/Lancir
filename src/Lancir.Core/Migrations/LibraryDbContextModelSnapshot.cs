@@ -17,6 +17,43 @@ namespace Lancir.Core.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
 
+            modelBuilder.Entity("Lancir.Core.Models.GamePerformanceSnapshot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("CpuPercent")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("CpuTemperatureCelsius")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("FramesPerSecond")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("GameId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("GpuPercent")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("GpuTemperatureCelsius")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("RamBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId", "RecordedAtUtc");
+
+                    b.ToTable("GamePerformanceSnapshots");
+                });
+
             modelBuilder.Entity("Lancir.Core.Models.IgnoredExecutable", b =>
                 {
                     b.Property<int>("Id")

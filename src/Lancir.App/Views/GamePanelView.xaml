@@ -5,7 +5,9 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:vm="clr-namespace:Lancir.App.ViewModels"
+             xmlns:core="clr-namespace:Lancir.Core.Models;assembly=Lancir.Core"
              xmlns:ctrl="clr-namespace:Lancir.App.Controls"
+             xmlns:svc="clr-namespace:Lancir.App.Services"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:GamePanelViewModel}">
@@ -17,18 +19,21 @@
             <Setter Property="Height" Value="34" />
             <Setter Property="Margin" Value="2,0,0,0" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Background" Value="#47000000" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="4">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#33FFFFFF" />
+                                <Setter TargetName="Bg" Property="Background" Value="#1FFFFFFF" />
                                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#14FFFFFF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -55,6 +60,21 @@
             </Setter>
         </Style>
 
+        <!-- Tam ekran videonun tıklama alanı: fare hep videonun üstünde durduğundan vurgu rengi ve odak çerçevesi yok (videoyu renklendirmesin). -->
+        <Style x:Key="VideoHitButtonStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="FavoriteButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Game.IsFavorite}" Value="True">
@@ -75,7 +95,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <TextBlock Text="★" FontSize="18" Margin="1,0" Foreground="{TemplateBinding Foreground}" />
+                        <TextBlock Text="★" FontSize="13" Margin="1,0" Background="Transparent" Foreground="{TemplateBinding Foreground}" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -86,9 +106,16 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="StatTileStyle" TargetType="Border">
+            <Setter Property="Background" Value="#0FFFFFFF" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="Margin" Value="3" />
+        </Style>
+
         <Style x:Key="ChipStyle" TargetType="Border">
             <Setter Property="Background" Value="#14FFFFFF" />
-            <Setter Property="BorderBrush" Value="#26FFFFFF" />
+            <Setter Property="BorderBrush" Value="#14FFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="999" />
             <Setter Property="Padding" Value="11,3" />
@@ -96,10 +123,18 @@
         </Style>
 
         <Style x:Key="CardStyle" TargetType="Border">
-            <Setter Property="Background" Value="#D9101015" />
-            <Setter Property="BorderBrush" Value="#2EFFFFFF" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#2A141620" Offset="0" />
+                        <GradientStop Color="#C0101116" Offset="0.5" />
+                        <GradientStop Color="#D90D0E12" Offset="1" />
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="BorderBrush" Value="#0DFFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="16" />
             <Setter Property="Padding" Value="14,9,14,13" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
@@ -154,90 +189,187 @@
             </MenuItem>
         </ContextMenu>
 
+        <!-- sabit yerleşimdeki kartlar: 8 px köşe, ince çerçeve -->
+        <Style x:Key="PanelCardStyle" TargetType="Border">
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#2A141620" Offset="0" />
+                        <GradientStop Color="#C0101116" Offset="0.5" />
+                        <GradientStop Color="#D90D0E12" Offset="1" />
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="BorderBrush" Value="#0DFFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="16,13,16,16" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+
+        <Style x:Key="CardTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Typography.Capitals" Value="AllSmallCaps" />
+        </Style>
+
+        <!-- ısı hücresi: 0 = oynanmadı, 1-3 = az / orta / çok; bugün ince beyaz çerçeveli -->
+        <Style x:Key="HeatCellStyle" TargetType="Border">
+            <Setter Property="Background" Value="#14FFFFFF" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="1">
+                    <Setter Property="Background" Value="#594CC2FF" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="2">
+                    <Setter Property="Background" Value="#9E4CC2FF" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="3">
+                    <Setter Property="Background" Value="#FF4CC2FF" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsToday}" Value="True">
+                    <Setter Property="BorderBrush" Value="#8CFFFFFF" />
+                </DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="#E6FFFFFF" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- OptiScaler sekmesi: şimdilik statik örnek veriler (kurulum yok) -->
+        <DataTemplate x:Key="OptiScalerGroup">
+            <ItemsControl ItemsSource="{Binding}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:OptiScalerOption}">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Label}" FontSize="13" />
+                                <TextBlock Text="{Binding Hint}" Style="{StaticResource SmallLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0">
+                                    <TextBlock.Visibility>
+                                        <Binding Path="Hint" Converter="{StaticResource NullToVisibilityConverter}" />
+                                    </TextBlock.Visibility>
+                                </TextBlock>
+                            </StackPanel>
+                            <Border Grid.Column="1" MinWidth="150" Height="32" Margin="16,0,0,0" Padding="10,0" CornerRadius="6"
+                                    Background="#0DFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" VerticalAlignment="Center">
+                                <DockPanel VerticalAlignment="Center">
+                                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="ChevronDown24" FontSize="11" Margin="10,0,0,0"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="{Binding Value}" FontSize="12.5" />
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+
+        <DataTemplate x:Key="Tab.optiscaler">
+            <StackPanel>
+                <Border Style="{StaticResource PanelCardStyle}" Padding="16,12">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="{loc:Tr 'Güncelle'}" Padding="12,5" Margin="0,0,8,0" IsEnabled="False" />
+                            <ui:Button Content="{loc:Tr 'Kaldır'}" Padding="12,5" IsEnabled="False" />
+                        </StackPanel>
+                        <Border Width="8" Height="8" CornerRadius="4" Background="#34D399" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold"><Run Text="OptiScaler" /><Run Text="  " /><Run Text="{Binding Panel.OptiScalerVersionText, Mode=OneWay}" FontWeight="Normal" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" /></TextBlock>
+                            <TextBlock Text="{loc:Tr 'Örnek veriler gösteriliyor; kurulum ve ayarların kaydı henüz yok.'}" Style="{StaticResource SmallLabelStyle}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <Border Style="{StaticResource PanelCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr 'Ölçekleme'}" Style="{StaticResource CardTitleStyle}" />
+                                <ContentControl Content="{Binding Panel.OptiScalerUpscaling}" ContentTemplate="{StaticResource OptiScalerGroup}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Border Style="{StaticResource PanelCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr 'Kare üretimi'}" Style="{StaticResource CardTitleStyle}" />
+                                <ContentControl Content="{Binding Panel.OptiScalerFrameGen}" ContentTemplate="{StaticResource OptiScalerGroup}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource PanelCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr 'Keskinlik ve uyumluluk'}" Style="{StaticResource CardTitleStyle}" />
+                                <ContentControl Content="{Binding Panel.OptiScalerOther}" ContentTemplate="{StaticResource OptiScalerGroup}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+
         <!-- ================= card contents ================= -->
 
+        <!-- Etkinlik (sağ dar sütun): dört sayı, 16 haftalık takvim ısı haritası, son oturumlar -->
         <DataTemplate x:Key="Card.activity">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="28" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+                <StackPanel>
+                    <UniformGrid Columns="2" Margin="-3,0,-3,12">
+                        <Border Style="{StaticResource StatTileStyle}"><StackPanel>
+                            <TextBlock Text="{Binding Panel.Game.TotalPlaytimeText}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:Tr 'Toplam'}" Style="{StaticResource SmallLabelStyle}" />
+                        </StackPanel></Border>
+                        <Border Style="{StaticResource StatTileStyle}"><StackPanel>
+                            <TextBlock Text="{Binding Panel.ThisMonthText}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:Tr 'Bu ay'}" Style="{StaticResource SmallLabelStyle}" />
+                        </StackPanel></Border>
+                        <Border Style="{StaticResource StatTileStyle}"><StackPanel>
+                            <TextBlock Text="{Binding Panel.Game.AveragePlaytimeText}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:Tr 'Oturum başı'}" Style="{StaticResource SmallLabelStyle}" />
+                        </StackPanel></Border>
+                        <Border Style="{StaticResource StatTileStyle}"><StackPanel>
+                            <TextBlock Text="{Binding Panel.Last14DaysText}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{loc:Tr 'Son 14 gün'}" Style="{StaticResource SmallLabelStyle}" />
+                        </StackPanel></Border>
+                    </UniformGrid>
 
-                <StackPanel Grid.Column="0" Grid.Row="0">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Grid.ColumnSpan" Value="3" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Size}" Value="Full">
-                                    <Setter Property="Grid.ColumnSpan" Value="1" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Text="{loc:Tr 'SON 14 GÜN'}" Style="{StaticResource CaptionStyle}" Margin="0,0,0,6" />
-                    <ItemsControl ItemsSource="{Binding Panel.DayBars}">
+                    <!-- sütun = hafta, satır = gün; en son hücre bugün -->
+                    <ItemsControl ItemsSource="{Binding Panel.CalendarCells}" HorizontalAlignment="Left">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Rows="1" />
+                                <WrapPanel Orientation="Vertical" Height="105" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:DayBar}">
-                                <StackPanel ToolTip="{Binding Tooltip}" Background="Transparent">
-                                    <Grid Height="58">
-                                        <Border Height="{Binding BarHeight}" VerticalAlignment="Bottom" Margin="0,0,3,0"
-                                                CornerRadius="3,3,0,0">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="#33FFFFFF" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsToday}" Value="True">
-                                                            <Setter Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                        </Border>
-                                    </Grid>
-                                    <TextBlock Text="{Binding Label}" FontSize="10" HorizontalAlignment="Center" MinHeight="14"
-                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                </StackPanel>
+                                <Border Width="13" Height="13" Margin="0,0,2,2" CornerRadius="2" ToolTip="{Binding Tooltip}"
+                                        ToolTipService.InitialShowDelay="80" Style="{StaticResource HeatCellStyle}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </StackPanel>
+                    <TextBlock Style="{StaticResource SmallLabelStyle}" Margin="0,6,0,12">
+                        <Run Text="{loc:Tr 'Son 16 hafta'}" /><Run Text=" · " /><Run Text="{Binding Panel.PlayedDaysText, Mode=OneWay}" />
+                    </TextBlock>
 
-                <StackPanel>
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Grid.Row" Value="1" />
-                            <Setter Property="Grid.Column" Value="0" />
-                            <Setter Property="Grid.ColumnSpan" Value="3" />
-                            <Setter Property="Margin" Value="0,12,0,0" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Size}" Value="Full">
-                                    <Setter Property="Grid.Row" Value="0" />
-                                    <Setter Property="Grid.Column" Value="2" />
-                                    <Setter Property="Grid.ColumnSpan" Value="1" />
-                                    <Setter Property="Margin" Value="0" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Text="{loc:Tr 'OTURUMLAR'}" Style="{StaticResource CaptionStyle}" Margin="0,0,0,4" />
                     <ItemsControl ItemsSource="{Binding Panel.RecentSessions}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:SessionRow}">
-                                <Grid Margin="0,3">
-                                    <TextBlock Text="{Binding DateText}" FontSize="12.5"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="{Binding DurationText}" FontSize="12.5" HorizontalAlignment="Right" />
-                                </Grid>
+                                <Border BorderBrush="#0FFFFFFF" BorderThickness="0,1,0,0" Padding="0,6">
+                                    <Grid>
+                                        <TextBlock Text="{Binding DateText}" FontSize="12"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="{Binding DurationText}" FontSize="12" HorizontalAlignment="Right" />
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -248,7 +380,6 @@
                         </TextBlock.Visibility>
                     </TextBlock>
                 </StackPanel>
-            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="Card.info">
@@ -377,100 +508,258 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- Hakkında: iki sayfalık dergi yayılımı. Kart aşağı uzamaz; ↑ ↓ / tekerlek yayılımı çevirir, sağdaki noktalar konumu gösterir. -->
         <DataTemplate x:Key="Card.about">
             <Grid Background="Transparent" MouseEnter="OnAboutMouseEnter" MouseLeave="OnAboutMouseLeave">
-                <ItemsControl ItemsSource="{Binding Panel.AboutBlocks}">
-                    <ItemsControl.Style>
-                        <Style TargetType="ItemsControl">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Panel.Game.Description}" Value="{x:Null}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ItemsControl.Style>
-                    <ItemsControl.Resources>
-                        <DataTemplate DataType="{x:Type vm:AboutNotice}">
-                            <Border Margin="0,0,0,12" Padding="12,10" CornerRadius="8" Background="#26FFB900" BorderBrush="#40FFB900" BorderThickness="1">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                    <ui:Button Grid.Column="1" Margin="12,0,0,0" Appearance="Primary" VerticalAlignment="Center"
-                                               Content="{loc:Tr 'Yükle'}" Click="OnInstallAvifClick" />
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                        <DataTemplate DataType="{x:Type vm:AboutImage}">
-                            <Border Margin="0,2,0,12" HorizontalAlignment="Left" MaxWidth="720" CornerRadius="8" ClipToBounds="True">
-                                <Border.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="{loc:Tr 'Aç'}" Click="OnOpenImageMenuClick">
-                                            <MenuItem.Icon>
-                                                <ui:SymbolIcon Symbol="Image24" />
-                                            </MenuItem.Icon>
-                                        </MenuItem>
-                                    </ContextMenu>
-                                </Border.ContextMenu>
-                                <Image Stretch="Uniform" ctrl:AsyncImage.DecodeWidth="800" ctrl:AsyncImage.Source="{Binding DisplayUrl}" />
-                            </Border>
-                        </DataTemplate>
-                        <DataTemplate DataType="{x:Type vm:AboutClip}">
-                            <Grid x:Name="ClipRoot" Margin="0,2,0,12" HorizontalAlignment="Left" MaxWidth="{Binding ThumbWidth}">
-                                <Grid.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="{loc:Tr 'Aç'}" Click="OnOpenClipMenuClick">
-                                            <MenuItem.Icon>
-                                                <ui:SymbolIcon Symbol="Play24" />
-                                            </MenuItem.Icon>
-                                        </MenuItem>
-                                    </ContextMenu>
-                                </Grid.ContextMenu>
-                                <Border x:Name="ClipFrameBorder" CornerRadius="8" Background="#26000000" BorderBrush="#1AFFFFFF"
-                                        BorderThickness="1" ClipToBounds="True">
-                                    <Grid>
-                                        <!-- reserves the clip's height before its first frame is there -->
-                                        <Rectangle Width="{Binding ThumbWidth}" Height="{Binding ThumbHeight}" Fill="Transparent" />
-                                        <Image Source="{Binding Frame}" Stretch="Uniform" />
-                                    </Grid>
-                                </Border>
+                <Grid.Resources>
+                    <DataTemplate DataType="{x:Type vm:AboutNotice}">
+                        <Border Margin="0,0,0,12" Padding="12,10" CornerRadius="8" Background="#26FFB900" BorderBrush="#40FFB900" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <ui:Button Grid.Column="1" Margin="12,0,0,0" Appearance="Primary" VerticalAlignment="Center"
+                                           Content="{loc:Tr 'Yükle'}" Click="OnInstallAvifClick" />
                             </Grid>
-                        </DataTemplate>
-                        <DataTemplate DataType="{x:Type vm:AboutText}">
-                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" LineHeight="20" Margin="0,0,0,8"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
+                        </Border>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:AboutImage}">
+                        <Border Margin="0,0,0,12" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Stretch"
+                                MaxHeight="{Binding DataContext.PageMediaMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                            <Border.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{loc:Tr 'Aç'}" Click="OnOpenImageMenuClick">
+                                        <MenuItem.Icon>
+                                            <ui:SymbolIcon Symbol="Image24" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </Border.ContextMenu>
+                            <Image Stretch="Uniform" ctrl:AsyncImage.DecodeWidth="800" ctrl:AsyncImage.Source="{Binding DisplayUrl}" />
+                        </Border>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:AboutClip}">
+                        <Grid x:Name="ClipRoot" Margin="0,0,0,12"
+                              MaxHeight="{Binding DataContext.PageMediaMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                            <Grid.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{loc:Tr 'Aç'}" Click="OnOpenClipMenuClick">
+                                        <MenuItem.Icon>
+                                            <ui:SymbolIcon Symbol="Play24" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </Grid.ContextMenu>
+                            <Border CornerRadius="6" Background="#26000000" ClipToBounds="True">
+                                <!-- sayfa genişliğine ölçeklenir; ilk kare gelmeden de yerini tutar -->
+                                <Viewbox Stretch="Uniform">
+                                    <Grid>
+                                        <Rectangle Width="{Binding ThumbWidth}" Height="{Binding ThumbHeight}" Fill="Transparent" />
+                                        <Image Source="{Binding Frame}" Stretch="Uniform" Width="{Binding ThumbWidth}" Height="{Binding ThumbHeight}" />
+                                    </Grid>
+                                </Viewbox>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:AboutTrailer}">
+                        <Grid Margin="0,0,0,12" Cursor="Hand" ToolTip="{loc:Tr 'Fragmanı oynat'}">
+                            <Border CornerRadius="6" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource AspectHeightConverter}}"
+                                    MaxHeight="{Binding DataContext.PageMediaMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <Border.Background>
+                                    <ImageBrush Stretch="UniformToFill" ctrl:AsyncImage.DecodeWidth="800" ctrl:AsyncImage.Source="{Binding ThumbnailUrl}" />
+                                </Border.Background>
+                            </Border>
+                            <Border Width="50" Height="50" CornerRadius="25" Background="#99000000" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ui:SymbolIcon Symbol="Play24" Filled="True" FontSize="22" />
+                            </Border>
+                            <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,8" Padding="8,2" CornerRadius="4" Background="#80000000">
+                                <TextBlock Text="{loc:Tr 'Fragman'}" FontSize="11" />
+                            </Border>
+                            <Button Style="{StaticResource OverlayHitButtonStyle}"
+                                    Command="{Binding DataContext.OpenTrailerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:AboutQuote}">
+                        <Border Margin="0,2,0,14" BorderBrush="#F2B45A" BorderThickness="3,0,0,0" Padding="14,4,0,4" ToolTip="{Binding Origin}">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" FontFamily="Georgia" FontStyle="Italic" FontSize="17" LineHeight="24"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                                    <Run Text="“" /><Run Text="{Binding Text, Mode=OneWay}" /><Run Text="”" />
+                                </TextBlock>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <TextBlock Text="{Binding Source, StringFormat='— {0}'}" FontSize="11.5" FontWeight="SemiBold" Foreground="#F2B45A" Margin="0,0,10,0"
+                                               Visibility="{Binding Source, Converter={StaticResource NullToVisibilityConverter}}" />
+                                    <TextBlock Text="{loc:Tr '⚡ otomatik'}" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:AboutScreens}">
+                        <ItemsControl ItemsSource="{Binding Urls}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="{Binding Columns}" Rows="{Binding Rows}" Height="{x:Static vm:GamePanelViewModel.ScreensGridHeight}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,8,8" Cursor="Hand" ToolTip="{loc:Tr 'Büyüt'}">
+                                        <Border CornerRadius="6">
+                                            <Border.Background>
+                                                <ImageBrush Stretch="UniformToFill" ctrl:AsyncImage.DecodeWidth="480" ctrl:AsyncImage.Source="{Binding}" />
+                                            </Border.Background>
+                                        </Border>
+                                        <Button Style="{StaticResource OverlayHitButtonStyle}"
+                                                Command="{Binding DataContext.OpenViewerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:AboutText}">
+                        <TextBlock x:Name="Body" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" Margin="0,0,0,12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                            <Run x:Name="Initial" Text="{Binding Initial, Mode=OneWay}" /><Run Text="{Binding Rest, Mode=OneWay}" />
+                        </TextBlock>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Kind}" Value="Lead">
+                                <Setter TargetName="Body" Property="FontFamily" Value="Georgia" />
+                                <Setter TargetName="Body" Property="FontSize" Value="19" />
+                                <Setter TargetName="Body" Property="LineHeight" Value="27" />
+                                <Setter TargetName="Body" Property="Margin" Value="0,0,0,14" />
+                                <Setter TargetName="Body" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter TargetName="Initial" Property="FontSize" Value="40" />
+                                <Setter TargetName="Initial" Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="Initial" Property="Foreground" Value="#F2B45A" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind}" Value="Heading">
+                                <Setter TargetName="Body" Property="FontSize" Value="12" />
+                                <Setter TargetName="Body" Property="FontWeight" Value="Bold" />
+                                <Setter TargetName="Body" Property="Foreground" Value="#F2B45A" />
+                                <Setter TargetName="Body" Property="Margin" Value="0,4,0,8" />
+                                <Setter TargetName="Body" Property="Typography.Capitals" Value="AllSmallCaps" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind}" Value="Bullet">
+                                <Setter TargetName="Body" Property="Margin" Value="12,0,0,6" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Kind}" Value="Emphasis">
+                                <Setter TargetName="Body" Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="Body" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </Grid.Resources>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- yayılım konumu; birden fazla yayılım varsa -->
+                <DockPanel Margin="0,-30,0,6" HorizontalAlignment="Right"
+                           Visibility="{Binding Panel.HasManySpreads, Converter={StaticResource NullToVisibilityConverter}}">
+                    <TextBlock Text="{Binding Panel.SpreadLabel}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    <Button Style="{StaticResource SmallIconButtonStyle}" Tag="-1" Click="OnSpreadArrowClick" ToolTip="{loc:Tr 'Önceki (↑)'}">
+                        <ui:SymbolIcon Symbol="ChevronUp24" FontSize="13" />
+                    </Button>
+                    <Button Style="{StaticResource SmallIconButtonStyle}" Tag="1" Click="OnSpreadArrowClick" ToolTip="{loc:Tr 'Sonraki (↓)'}">
+                        <ui:SymbolIcon Symbol="ChevronDown24" FontSize="13" />
+                    </Button>
+                </DockPanel>
+
+                <Grid x:Name="SpreadHost" Grid.Row="1" Height="{x:Static vm:GamePanelViewModel.SpreadHeight}" ClipToBounds="True"
+                      Background="Transparent" Focusable="True" FocusVisualStyle="{x:Null}" Margin="-14,0,-14,-13"
+                      SizeChanged="OnSpreadSizeChanged" PreviewMouseWheel="OnSpreadWheel" PreviewKeyDown="OnSpreadKeyDown"
+                      MouseLeftButtonDown="OnSpreadMouseDown" Loaded="OnSpreadLoaded">
+                    <Grid x:Name="SpreadContent" DataContext="{Binding Panel.CurrentSpread}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition>
+                                <ColumnDefinition.Style>
+                                    <Style TargetType="ColumnDefinition">
+                                        <Setter Property="Width" Value="*" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Heading">
-                                                <Setter Property="FontSize" Value="15" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                <Setter Property="Margin" Value="0,10,0,6" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Bullet">
-                                                <Setter Property="Margin" Value="12,0,0,3" />
+                                            <DataTrigger Binding="{Binding DataContext.IsTwoPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
+                                                <Setter Property="Width" Value="0" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </DataTemplate>
-                    </ItemsControl.Resources>
-                </ItemsControl>
-                <TextBlock Text="{loc:Tr 'Bu oyun için henüz üst veri bulunmuyor. Üstteki bulut ikonundan Steam, SteamGridDB veya IGDB ile eşleştirebilirsiniz.'}"
-                           TextWrapping="Wrap" FontSize="13" FontStyle="Italic"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}">
-                    <TextBlock.Visibility>
-                        <Binding Path="Panel.Game.Description" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
-                    </TextBlock.Visibility>
-                </TextBlock>
+                                </ColumnDefinition.Style>
+                            </ColumnDefinition>
+                        </Grid.ColumnDefinitions>
+                        <ItemsControl x:Name="PageLeft" ItemsSource="{Binding Left}" Margin="22,22,22,22" Focusable="False" />
+                        <Border Grid.Column="1" Margin="0,24">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00FFFFFF" Offset="0" />
+                                    <GradientStop Color="#1FFFFFFF" Offset="0.2" />
+                                    <GradientStop Color="#1FFFFFFF" Offset="0.8" />
+                                    <GradientStop Color="#00FFFFFF" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <ItemsControl x:Name="PageRight" Grid.Column="2" ItemsSource="{Binding Right}" Margin="22,22,30,22" Focusable="False" />
+                    </Grid>
+
+                    <!-- geçişte eski yayılımın anlık görüntüsü: küçülüp bulanıklaşarak çekilir -->
+                    <Image x:Name="SpreadGhost" IsHitTestVisible="False" Visibility="Collapsed" Stretch="None"
+                           HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.5" />
+
+                    <!-- sağ kenarda yayılım noktaları: etkin olan uzar ve altın renge döner -->
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Padding="5,8" CornerRadius="10" Background="#59000000"
+                            Visibility="{Binding Panel.HasManySpreads, Converter={StaticResource NullToVisibilityConverter}}">
+                        <ItemsControl ItemsSource="{Binding Panel.Spreads}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:AboutSpread}">
+                                    <Button Cursor="Hand" Focusable="False" Margin="0,3"
+                                            Command="{Binding DataContext.GoToSpreadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3" Background="#59FFFFFF" />
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                        <DataTrigger.EnterActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="Height" To="20" Duration="0:0:0.25">
+                                                                        <DoubleAnimation.EasingFunction>
+                                                                            <CubicEase EasingMode="EaseOut" />
+                                                                        </DoubleAnimation.EasingFunction>
+                                                                    </DoubleAnimation>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </DataTrigger.EnterActions>
+                                                        <DataTrigger.ExitActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="Height" To="6" Duration="0:0:0.25" />
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </DataTrigger.ExitActions>
+                                                        <Setter TargetName="Dot" Property="Background" Value="#F2B45A" />
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+
+                    <TextBlock Text="{loc:Tr 'Bu oyun için henüz üst veri bulunmuyor. ⋯ menüsündeki “Üst veri getir” ile Steam, SteamGridDB veya IGDB ile eşleştirebilirsiniz.'}"
+                               TextWrapping="Wrap" FontSize="13" FontStyle="Italic" Margin="22" VerticalAlignment="Top"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               Visibility="{Binding Panel.CurrentSpread, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
+                </Grid>
             </Grid>
         </DataTemplate>
-
         <DataTemplate x:Key="Card.notes">
             <StackPanel>
                 <ui:TextBox Text="{Binding Panel.Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
@@ -525,6 +814,71 @@
                     </TextBlock.Visibility>
                 </TextBlock>
 
+                <StackPanel Margin="0,0,0,8">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Panel.CanPickToastStyle}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Expander Header="{loc:Tr 'Bildirim ayarları'}" IsExpanded="False" FontSize="13">
+                    <StackPanel Margin="0,6,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{loc:Tr 'Bu oyunun bildirim stili'}" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="13" />
+                        <ComboBox ItemsSource="{Binding Panel.ToastStyleChoices}" SelectedIndex="{Binding Panel.ToastStyleChoiceIndex}" MinWidth="150" />
+                    </StackPanel>
+                    <WrapPanel Margin="0,6,0,0">
+                        <TextBlock Text="{loc:Tr 'Konum'}" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="13" />
+                        <ComboBox ItemsSource="{Binding Panel.GameToastPositionChoices}" SelectedIndex="{Binding Panel.GameToastPositionIndex}" MinWidth="110" />
+                        <TextBlock Text="{loc:Tr 'Ölçek'}" VerticalAlignment="Center" Margin="12,0,6,0" FontSize="13" />
+                        <ComboBox ItemsSource="{Binding Panel.GameToastScaleChoices}" SelectedIndex="{Binding Panel.GameToastScaleIndex}" MinWidth="90" />
+                        <TextBlock Text="{loc:Tr 'Ses'}" VerticalAlignment="Center" Margin="12,0,6,0" FontSize="13" />
+                        <ComboBox ItemsSource="{Binding Panel.GameToastSoundChoices}" SelectedIndex="{Binding Panel.GameToastSoundIndex}" MinWidth="90" />
+                    </WrapPanel>
+                    <CheckBox Content="{loc:Tr 'Bu oyunda ilerleme bildirimlerini sustur'}" IsChecked="{Binding Panel.GameToastMuteProgress}" Margin="0,6,0,0" />
+                    </StackPanel>
+                    </Expander>
+                </StackPanel>
+
+                <Border Padding="12" CornerRadius="8" Margin="0,0,0,10" Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Panel.CanRepairSchema}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Panel.SchemaRepairText}" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ui:Button Content="{loc:Tr 'Başarım şemasını onar'}" Command="{Binding Panel.RepairSchemaCommand}"
+                                   Icon="{ui:SymbolIcon Wrench24}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding Panel.SchemaRepairText}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,10"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Panel.CanRepairSchema}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Panel.SchemaRepairText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
                 <CheckBox Content="{loc:Tr 'Yalnızca açılmamışlar'}" IsChecked="{Binding Panel.ShowOnlyLockedAchievements}" Margin="0,0,0,6">
                     <CheckBox.Visibility>
                         <Binding Path="Panel.HasAchievements" Converter="{StaticResource NullToVisibilityConverter}" />
@@ -534,13 +888,32 @@
                 <ItemsControl ItemsSource="{Binding Panel.VisibleAchievements}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:AchievementItem}">
-                            <Grid Margin="0,5" ToolTip="{Binding Tooltip}" Background="Transparent">
+                            <Border BorderThickness="3,0,0,0" Padding="8,0,0,0" Margin="0,5">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRare}" Value="True">
+                                            <Setter Property="BorderBrush" Value="#F2B45A" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid ToolTip="{Binding Tooltip}" Background="Transparent">
+                                <Grid.InputBindings>
+                                    <MouseBinding MouseAction="LeftClick"
+                                                  Command="{Binding DataContext.Panel.ToggleManualAchievementCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                  CommandParameter="{Binding}" />
+                                </Grid.InputBindings>
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Setter Property="Opacity" Value="0.6" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsAchieved}" Value="True">
                                                 <Setter Property="Opacity" Value="1" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding CanToggle}" Value="True">
+                                                <Setter Property="Cursor" Value="Hand" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -559,6 +932,16 @@
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <!-- ilerleme (yerel dosyadan): kilitli başarımda ince çubuk ve "12 / 50" -->
+                                    <Grid Margin="0,5,0,0" Visibility="{Binding HasProgress, Converter={StaticResource NullToVisibilityConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}" Height="4" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="11" Margin="8,0,0,0"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </Grid>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
                                     <TextBlock Text="{Binding RarityText}" HorizontalAlignment="Right" FontSize="12.5" FontWeight="SemiBold">
@@ -576,6 +959,7 @@
                                     <TextBlock Text="{Binding DateText}" HorizontalAlignment="Right" Style="{StaticResource SmallLabelStyle}" />
                                 </StackPanel>
                             </Grid>
+                            </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -594,7 +978,14 @@
                 <TextBlock Text="{loc:Tr 'Argümanlar'}" Style="{StaticResource SmallLabelStyle}" Margin="0,0,0,3" />
                 <ui:TextBox Text="{Binding Panel.LaunchArguments, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="-windowed -nointro" />
                 <TextBlock Text="{loc:Tr 'Çalışma klasörü'}" Style="{StaticResource SmallLabelStyle}" Margin="0,10,0,3" />
-                <ui:TextBox Text="{Binding Panel.WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{loc:Tr 'Boşsa exe\'nin klasörü'}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:TextBox Text="{Binding Panel.WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{loc:Tr 'Boşsa exe\'nin klasörü'}" />
+                    <ui:Button Grid.Column="1" Content="{loc:Tr 'Gözat...'}" Command="{Binding Panel.BrowseWorkingDirectoryCommand}" Margin="8,0,0,0" />
+                </Grid>
 
                 <CheckBox Content="{loc:Tr 'Steam\'den başlat'}" IsChecked="{Binding Panel.LaunchViaSteam}" Margin="0,12,0,0" />
                 <TextBlock Text="{loc:Tr 'Steam Uygulama Kimliği'}" Style="{StaticResource SmallLabelStyle}" Margin="0,6,0,3" />
@@ -617,7 +1008,14 @@
                 <CheckBox Content="{loc:Tr 'Yönetici olarak çalıştır'}" IsChecked="{Binding Panel.RunAsAdmin}" Margin="0,12,0,0" />
 
                 <TextBlock Text="{loc:Tr 'Süre takibi için işlem adı'}" Style="{StaticResource SmallLabelStyle}" Margin="0,12,0,3" />
-                <ui:TextBox Text="{Binding Panel.TrackedProcessName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Game-Win64-Shipping.exe" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:TextBox Text="{Binding Panel.TrackedProcessName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Game-Win64-Shipping.exe" />
+                    <ui:Button Grid.Column="1" Content="{loc:Tr 'Gözat...'}" Command="{Binding Panel.BrowseTrackedProcessCommand}" Margin="8,0,0,0" />
+                </Grid>
                 <TextBlock Text="{loc:Tr 'Oyunun kendi başlatıcısı varsa, gerçek oyun exe\'sinin adını yazın (birden fazlaysa virgülle ayırın). Boşsa seçili exe izlenir.'}"
                            Style="{StaticResource SmallLabelStyle}" TextWrapping="Wrap" Margin="0,4,0,0" />
                 <TextBlock Text="{loc:Tr 'Süre takibi için bir exe seçin veya işlem adı yazın; yoksa bu oyunun süresi sayılmaz.'}"
@@ -631,346 +1029,760 @@
     </UserControl.Resources>
 
     <Grid>
-        <Grid.ContextMenu>
-            <ContextMenu>
-                <MenuItem Header="{loc:Tr 'Varsayılan düzene dön'}" Click="OnResetLayoutMenuClick">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="ArrowReset24" />
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{loc:Tr 'Bu düzeni tüm oyunlara uygula'}" Click="OnApplyLayoutToAllMenuClick">
-                    <MenuItem.Icon>
-                        <ui:SymbolIcon Symbol="Copy24" />
-                    </MenuItem.Icon>
-                </MenuItem>
-            </ContextMenu>
-        </Grid.ContextMenu>
-
-        <Grid Margin="0,40,0,0">
+        <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-                <!-- ============ header (stays in place) ============ -->
-                <Grid Grid.Row="0" Margin="22,0,22,16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="112" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border Grid.Column="0" Width="112" Height="152" VerticalAlignment="Top" CornerRadius="10"
-                            BorderBrush="#26FFFFFF" BorderThickness="1" Background="{DynamicResource ControlFillColorSecondaryBrush}">
-                        <Border CornerRadius="9">
-                            <Border.Background>
-                                <ImageBrush Stretch="UniformToFill" ctrl:AsyncImage.DecodeWidth="240"
-                                            ctrl:AsyncImage.Source="{Binding Game.CoverImagePath}"
-                                            ctrl:AsyncImage.Stamp="{Binding Game.CoverStamp}" />
-                            </Border.Background>
-                        </Border>
+            <!-- ============ başlık (sabit): kapak | ad + favori, yıl · durum · puan | OptiScaler anahtarı, Oynat, süreler, son 14 gün ============ -->
+            <!-- başlık arka planı: ilk ekran görüntüsü; koyu katman yok, görsel her kenarda (üst, alt, sol, sağ)
+                 saydamlaşarak panelin zeminine karışır, böylece sert bir blok kenarı oluşmaz -->
+            <Grid Grid.Row="0" ClipToBounds="True" IsHitTestVisible="False"
+                  Visibility="{Binding ShowHeroClip, Converter={StaticResource NullToVisibilityConverter}}">
+                <Grid.OpacityMask>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#00000000" Offset="0" />
+                        <GradientStop Color="#FF000000" Offset="0.4" />
+                        <GradientStop Color="#99000000" Offset="0.75" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </LinearGradientBrush>
+                </Grid.OpacityMask>
+                <Grid>
+                    <Grid.OpacityMask>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="#FF000000" Offset="0.3" />
+                            <GradientStop Color="#FF000000" Offset="0.7" />
+                            <GradientStop Color="#00000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Grid.OpacityMask>
+                    <!-- fırça olarak: görselin boyutu başlığın yüksekliğini etkilemez -->
+                    <Border Opacity="0.4" Margin="-12">
+                        <Border.Background>
+                            <ImageBrush Stretch="UniformToFill" ctrl:AsyncImage.DecodeWidth="1280" ctrl:AsyncImage.Source="{Binding HeroImage}" />
+                        </Border.Background>
+                        <Border.Effect>
+                            <BlurEffect Radius="6" />
+                        </Border.Effect>
                     </Border>
+                </Grid>
+            </Grid>
+            <Grid Grid.Row="0" Margin="28,22,24,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="112" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="1" Margin="18,0,0,0">
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,0,0">
-                                <Button x:Name="FolderButton" Style="{StaticResource IconButtonStyle}" Command="{Binding OpenFolderCommand}">
-                                    <Button.ToolTip>
-                                        <TextBlock>
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="{loc:Tr 'Klasörü aç'}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Game.HasExecutable}" Value="False">
-                                                            <Setter Property="Text" Value="{loc:Tr 'Çalıştırılabilir dosya bulunamadı'}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </Button.ToolTip>
-                                    <Grid>
-                                        <ui:SymbolIcon Symbol="FolderOpen24" FontSize="17">
-                                            <ui:SymbolIcon.Visibility>
-                                                <Binding Path="Game.HasExecutable" Converter="{StaticResource NullToVisibilityConverter}" />
-                                            </ui:SymbolIcon.Visibility>
-                                        </ui:SymbolIcon>
-                                        <ui:SymbolIcon Symbol="FolderProhibited24" FontSize="17" Foreground="#F2B45A">
-                                            <ui:SymbolIcon.Visibility>
-                                                <Binding Path="Game.HasExecutable" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
-                                            </ui:SymbolIcon.Visibility>
-                                        </ui:SymbolIcon>
-                                    </Grid>
-                                </Button>
-                                <Popup IsOpen="{Binding IsFolderNoticeOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=FolderButton}"
-                                       Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True"
-                                       PopupAnimation="Fade">
-                                    <Border Margin="8" Padding="14,10" CornerRadius="10" MaxWidth="300" Background="#F22B2630"
-                                            BorderBrush="#66F2B45A" BorderThickness="1">
-                                        <StackPanel>
-                                            <TextBlock Text="{loc:Tr 'Çalıştırılabilir dosya bulunamadı'}" FontWeight="SemiBold" Foreground="#F2B45A" />
-                                            <TextBlock Text="{loc:Tr 'Düzenle ikonundan exe yolunu seçin.'}" TextWrapping="Wrap" FontSize="12.5" Margin="0,3,0,0"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </StackPanel>
+                <Border Grid.Column="0" Width="112" Height="152" VerticalAlignment="Top" CornerRadius="6"
+                        BorderBrush="#26FFFFFF" BorderThickness="1" Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                    <Border CornerRadius="5">
+                        <Border.Background>
+                            <ImageBrush Stretch="UniformToFill" ctrl:AsyncImage.DecodeWidth="240"
+                                        ctrl:AsyncImage.Source="{Binding Game.CoverImagePath}"
+                                        ctrl:AsyncImage.Stamp="{Binding Game.CoverStamp}" />
+                        </Border.Background>
+                    </Border>
+                </Border>
+
+                <!-- ad kapağın üst kenarından başlar -->
+                <StackPanel Grid.Column="1" Margin="20,0,16,0" VerticalAlignment="Top">
+                    <TextBlock Style="{StaticResource GameNameDetailsStyle}" TextWrapping="Wrap" Margin="0,-4,0,0"><Run Text="{Binding Game.DisplayName, Mode=OneWay}" /><InlineUIContainer BaselineAlignment="Center">
+                            <Button Style="{StaticResource FavoriteButtonStyle}" Command="{Binding ToggleFavoriteCommand}" Margin="8,0,0,0"
+                                    Width="Auto" Height="Auto" Padding="4" ToolTip="{loc:Tr 'Favorilere ekle / çıkar'}">
+                                <ui:SymbolIcon Symbol="Star24" Filled="{Binding Game.IsFavorite}" Margin="4"
+                                               FontSize="{Binding DetailsFontSize, Source={x:Static svc:GameNameAppearance.Instance}}" />
+                            </Button>
+                        </InlineUIContainer></TextBlock>
+
+                    <!-- yıl · durum (tıklanınca menü) · puan -->
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="{Binding Game.ReleaseDateUtc, StringFormat={}{0:yyyy}}" FontSize="12.5" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                            <TextBlock.Visibility>
+                                <Binding Path="Game.ReleaseDateUtc" Converter="{StaticResource NullToVisibilityConverter}" />
+                            </TextBlock.Visibility>
+                        </TextBlock>
+                        <TextBlock Text="·" FontSize="12.5" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                            <TextBlock.Visibility>
+                                <Binding Path="Game.ReleaseDateUtc" Converter="{StaticResource NullToVisibilityConverter}" />
+                            </TextBlock.Visibility>
+                        </TextBlock>
+                        <Button Style="{StaticResource IconButtonStyle}" Width="Auto" Height="26" Margin="0"
+                                Click="OnStatusClick" ToolTip="{loc:Tr 'Durumu değiştir'}">
+                            <Button.ContextMenu>
+                                <ContextMenu ItemsSource="{Binding StatusOptions}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem">
+                                            <Setter Property="Header" Value="{Binding Label}" />
+                                            <EventSetter Event="Click" Handler="OnStatusOptionClick" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <Border CornerRadius="13" Padding="10,0" Height="26" Background="#1AFFFFFF">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="7" Height="7" CornerRadius="1.5" Margin="0,1,7,0" VerticalAlignment="Center">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#F2B45A" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Game.Status}" Value="{x:Static core:GameStatus.Playing}">
+                                                        <Setter Property="Background" Value="#60A5FA" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Game.Status}" Value="{x:Static core:GameStatus.Finished}">
+                                                        <Setter Property="Background" Value="#34D399" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Game.Status}" Value="{x:Static core:GameStatus.Dropped}">
+                                                        <Setter Property="Background" Value="#94A3B8" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                     </Border>
-                                </Popup>
-                                <Button Style="{StaticResource IconButtonStyle}" Command="{Binding CopyExePathCommand}" ToolTip="{loc:Tr 'Exe yolunu kopyala'}">
-                                    <ui:SymbolIcon Symbol="Copy24" FontSize="17" />
-                                </Button>
-                                <Button Style="{StaticResource IconButtonStyle}" Command="{Binding Library.OpenDetailsCommand}"
-                                        CommandParameter="{Binding Game}" ToolTip="{loc:Tr 'Düzenle'}">
-                                    <ui:SymbolIcon Symbol="Edit24" FontSize="17" />
-                                </Button>
-                                <Button Style="{StaticResource IconButtonStyle}" Click="OnMatchClick" ToolTip="{loc:Tr 'Üst veri getir'}">
-                                    <Button.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="{loc:Tr 'Steam\'den'}" Command="{Binding Library.MatchWithSteamCommand}"
-                                                      CommandParameter="{Binding Game}" />
-                                            <MenuItem Header="{loc:Tr 'Steam verilerini yenile'}" Command="{Binding Library.RefreshFromSteamCommand}"
-                                                      CommandParameter="{Binding Game}" />
-                                            <MenuItem Header="{loc:Tr 'SteamGridDB\'den'}" Command="{Binding Library.MatchWithSteamGridDbCommand}"
-                                                      CommandParameter="{Binding Game}" />
-                                            <MenuItem Header="{loc:Tr 'IGDB\'den'}" Command="{Binding Library.MatchWithIgdbCommand}"
-                                                      CommandParameter="{Binding Game}" />
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                    <ui:SymbolIcon Symbol="CloudArrowDown24" FontSize="17" />
-                                </Button>
-                                <Button Style="{StaticResource IconButtonStyle}" Click="OnRemoveClick" ToolTip="{loc:Tr 'Kütüphaneden kaldır'}">
-                                    <ui:SymbolIcon Symbol="Delete24" FontSize="17" />
-                                </Button>
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource GameNameDetailsStyle}"
-                                       TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,3,0,0"><Run Text="{Binding Game.DisplayName, Mode=OneWay}" /><InlineUIContainer BaselineAlignment="Center">
-                                    <Button Style="{StaticResource FavoriteButtonStyle}" Command="{Binding ToggleFavoriteCommand}" Margin="6,0,0,0"
-                                            ToolTip="{loc:Tr 'Favorilere ekle / çıkar'}">
-                                        <ui:SymbolIcon Symbol="Star24" FontSize="17" Filled="{Binding Game.IsFavorite}" />
-                                    </Button>
-                                </InlineUIContainer></TextBlock>
-                        </DockPanel>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <Border Style="{StaticResource ChipStyle}" Padding="8,2" CornerRadius="6" Margin="0,0,10,0" VerticalAlignment="Center">
-                                <Border.Visibility>
-                                    <Binding Path="Game.CommunityRating" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </Border.Visibility>
-                                <TextBlock Text="{Binding Game.CommunityRating, StringFormat=★ {0:F0}}" FontSize="12.5" />
+                                    <TextBlock Text="{Binding Game.StatusText}" FontSize="12.5" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <ui:SymbolIcon Symbol="ChevronDown24" FontSize="10" Margin="6,1,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
                             </Border>
-                            <TextBlock Text="{Binding Game.ReleaseDateUtc, StringFormat={}{0:yyyy}}" FontSize="12.5" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,10,0">
-                                <TextBlock.Visibility>
-                                    <Binding Path="Game.ReleaseDateUtc" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                            <ComboBox ItemsSource="{Binding StatusOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                      SelectedValue="{Binding Status}" MinWidth="118" Margin="0,0,10,0" VerticalAlignment="Center" />
-                            <ItemsControl ItemsSource="{Binding Stars}" VerticalAlignment="Center">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:StarItem}">
-                                        <Button Style="{StaticResource StarButtonStyle}" ToolTip="{loc:Tr 'Puanım'}"
-                                                Command="{Binding DataContext.SetRatingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding Index}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                        <ui:Button Appearance="Primary" HorizontalAlignment="Left" Margin="0,12,0,0" Padding="20,8"
-                                   Icon="{ui:SymbolIcon Play24}" Command="{Binding Library.LaunchGameCommand}"
-                                   CommandParameter="{Binding Game}" IsEnabled="{Binding Game.CanLaunch}">
-                            <TextBlock>
+                        </Button>
+                        <TextBlock Text="·" FontSize="12.5" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <ItemsControl ItemsSource="{Binding Stars}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:StarItem}">
+                                    <Button Style="{StaticResource StarButtonStyle}" ToolTip="{loc:Tr 'Puanım'}"
+                                            Command="{Binding DataContext.SetRatingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Index}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- sağ blok: OptiScaler anahtarı, üstte Oynat, altında süreler ve son 14 gün -->
+                <StackPanel Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Right">
+                    <Border HorizontalAlignment="Right" CornerRadius="16" Padding="12,0,4,0" Height="32" Margin="0,-6,0,14"
+                            Background="#66000000" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                            ToolTip="{loc:Tr 'Açıkken OptiScaler ayarları OptiScaler sekmesinde görünür'}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="OptiScaler" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
+                            <TextBlock FontSize="11.5" Margin="8,0,4,0" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="{loc:Tr 'Oynat'}" />
+                                        <Setter Property="Text" Value="{loc:Tr 'Kapalı'}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Game.IsRunning}" Value="True">
-                                                <Setter Property="Text" Value="{loc:Tr '● Çalışıyor'}" />
+                                            <DataTrigger Binding="{Binding IsOptiScalerEnabled}" Value="True">
+                                                <Setter Property="Text" Value="{loc:Tr 'Aktif'}" />
+                                                <Setter Property="Foreground" Value="#A7F3D0" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                        </ui:Button>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <StackPanel ToolTip="{Binding Game.PlayCountTooltip}" Background="Transparent">
-                                <TextBlock Text="{loc:Tr 'Toplam süre'}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{Binding Game.TotalPlaytimeText}" FontSize="13" FontWeight="SemiBold" />
-                            </StackPanel>
-                            <StackPanel ToolTip="{Binding Game.LastPlayedTooltip}" Background="Transparent" Margin="16,0,0,0">
-                                <TextBlock Text="{loc:Tr 'Son oynanma'}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{Binding Game.LastPlayedText}" FontSize="13" FontWeight="SemiBold" />
-                            </StackPanel>
-                            <StackPanel ToolTip="{loc:Tr 'Toplam süre ÷ oturum sayısı'}" Background="Transparent" Margin="16,0,0,0">
-                                <TextBlock Text="{loc:Tr 'Ort. oturum'}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{Binding Game.AveragePlaytimeText}" FontSize="13" FontWeight="SemiBold" />
-                            </StackPanel>
-                            <StackPanel ToolTip="{Binding Game.AddedTooltip}" Background="Transparent" Margin="16,0,0,0">
-                                <TextBlock Text="{loc:Tr 'Eklendi'}" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{Binding Game.AddedText}" FontSize="13" FontWeight="SemiBold" />
-                            </StackPanel>
+                            <ui:ToggleSwitch IsChecked="{Binding IsOptiScalerEnabled}" VerticalAlignment="Center" Margin="0,0,-6,0" />
                         </StackPanel>
-                    </StackPanel>
-                </Grid>
+                    </Border>
 
-                <!-- ============ cards (the only scrolling part) ============ -->
-                <ScrollViewer x:Name="CardsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" ScrollChanged="OnCardsScrollChanged">
-                <StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="22,0,22,8">
-                    <StackPanel Orientation="Horizontal">
-                        <StackPanel.Visibility>
-                            <Binding Path="IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
-                        </StackPanel.Visibility>
-                        <TextBlock Text="{loc:Tr 'Kart sütunu'}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        <ComboBox ItemsSource="{x:Static vm:GamePanelViewModel.CardColumnOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                  SelectedValue="{Binding CardColumns}" MinWidth="86" FontSize="12" Margin="0,0,14,0" />
-                        <TextBlock Text="{loc:Tr 'Görsel sütunu'}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        <ComboBox ItemsSource="{x:Static vm:GamePanelViewModel.GalleryColumnOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                  SelectedValue="{Binding GalleryColumns}" MinWidth="64" FontSize="12" Margin="0,0,14,0" />
-                    </StackPanel>
-                <ui:Button Padding="12,4" FontSize="12" Command="{Binding ToggleEditLayoutCommand}"
-                           ToolTip="{loc:Tr 'Kartları taşı, boyutlandır, göster veya gizle'}">
-                    <ui:Button.Style>
-                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                            <Setter Property="Content" Value="{loc:Tr 'Düzenle'}" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsEditingLayout}" Value="True">
-                                    <Setter Property="Content" Value="{loc:Tr 'Bitti'}" />
-                                    <Setter Property="Appearance" Value="Primary" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ui:Button.Style>
-                </ui:Button>
+                    <ui:Button Appearance="Primary" HorizontalAlignment="Right" Padding="32,11" FontSize="14.5"
+                               Icon="{ui:SymbolIcon Play24}" Command="{Binding Library.LaunchGameCommand}"
+                               CommandParameter="{Binding Game}" IsEnabled="{Binding Game.CanLaunch}">
+                        <TextBlock FontWeight="SemiBold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{loc:Tr 'Oynat'}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                            <Setter Property="Text" Value="{loc:Tr '● Çalışıyor'}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </ui:Button>
+
+                    <TextBlock HorizontalAlignment="Right" Margin="0,12,0,0" FontSize="12.5" Background="Transparent"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                        <TextBlock.ToolTip>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Game.PlayCountTooltip}" />
+                                <TextBlock Text="{Binding Game.LastPlayedTooltip}" />
+                                <TextBlock><Run Text="{loc:Tr 'Eklendi'}" /><Run Text=": " /><Run Text="{Binding Game.AddedText, Mode=OneWay}" /></TextBlock>
+                            </StackPanel>
+                        </TextBlock.ToolTip>
+                        <Run Text="{Binding Game.TotalPlaytimeText, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" />
+                        <Run Text="{loc:Tr 'toplam'}" />
+                        <Run Text="  ·  " Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <Run Text="{loc:Tr 'son'}" />
+                        <Run Text="{Binding Game.LastPlayedText, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" />
+                        <Run Text="  ·  " Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <Run Text="{Binding Game.AveragePlaytimeText, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="SemiBold" />
+                        <Run Text="{loc:Tr 'oturum başı'}" />
+                    </TextBlock>
+
+                    <!-- son 14 gün: oynanmayan gün de kare; üzerine gelince gün ve süre -->
+                    <ItemsControl ItemsSource="{Binding DayBars}" HorizontalAlignment="Right" Margin="0,10,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:DayBar}">
+                                <Border Width="12" Height="12" Margin="3,0,0,0" CornerRadius="2" ToolTip="{Binding Tooltip}"
+                                        ToolTipService.InitialShowDelay="80" Style="{StaticResource HeatCellStyle}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{loc:Tr 'Son 14 gün'}" HorizontalAlignment="Right" FontSize="10.5" Margin="0,5,0,0"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                 </StackPanel>
-                <ItemsControl x:Name="CardsHost" ItemsSource="{Binding Cards}" AllowDrop="True" Background="Transparent" SizeChanged="OnCardsHostSizeChanged"
-                              RequestBringIntoView="OnCardsRequestBringIntoView"
-                              Margin="22,2,22,24"
-                              DragOver="OnHostDragOver" Drop="OnHostDrop">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <ctrl:MasonryPanel Columns="{Binding CardColumns}" ActualColumns="{Binding ActualCardColumns, Mode=OneWayToSource}" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:DetailCardViewModel}">
-                            <Border x:Name="CardBorder" Style="{StaticResource CardStyle}" AllowDrop="True"
-                                    Height="{Binding CardHeight}"
-                                    ContextMenu="{StaticResource CardMenu}"
-                                    DragOver="OnCardDragOver" DragLeave="OnCardDragLeave" Drop="OnCardDrop">
-                                <Border.Visibility>
-                                    <Binding Path="IsShown" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </Border.Visibility>
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-                                    <DockPanel Grid.Row="0" Margin="0,0,0,9" Height="24">
-                                        <Button x:Name="EyeButton" DockPanel.Dock="Right" Style="{StaticResource SmallIconButtonStyle}"
-                                                Click="OnToggleCardHiddenClick">
-                                            <Button.Visibility>
-                                                <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
-                                            </Button.Visibility>
-                                            <Grid>
-                                                <ui:SymbolIcon Symbol="Eye24" FontSize="14" />
-                                                <ui:SymbolIcon Symbol="EyeOff24" FontSize="14">
-                                                    <ui:SymbolIcon.Visibility>
-                                                        <Binding Path="IsHidden" Converter="{StaticResource NullToVisibilityConverter}" />
-                                                    </ui:SymbolIcon.Visibility>
-                                                </ui:SymbolIcon>
-                                            </Grid>
-                                            <Button.ToolTip>
-                                                <ToolTip Content="{loc:Tr 'Bu oyunda göster / gizle'}" />
-                                            </Button.ToolTip>
-                                        </Button>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                            <StackPanel.Visibility>
-                                                <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
-                                            </StackPanel.Visibility>
-                                            <Button Style="{StaticResource SmallIconButtonStyle}" Click="OnSpanMinusClick" ToolTip="{loc:Tr 'Bir sütun daralt'}">
-                                                <ui:SymbolIcon Symbol="Subtract24" FontSize="14" />
-                                            </Button>
-                                            <TextBlock Text="{Binding SpanText}" FontSize="11" VerticalAlignment="Center" MinWidth="26" TextAlignment="Center"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       ToolTip="{loc:Tr 'Kartın kapladığı sütun sayısı'}" />
-                                            <Button Style="{StaticResource SmallIconButtonStyle}" Click="OnSpanPlusClick" ToolTip="{loc:Tr 'Bir sütun genişlet'}">
-                                                <ui:SymbolIcon Symbol="Add24" FontSize="14" />
-                                            </Button>
-                                            <Button Style="{StaticResource SmallIconButtonStyle}" Click="OnResetCardHeightClick" ToolTip="{loc:Tr 'Yüksekliği içeriğe uydur'}">
-                                                <Button.Visibility>
-                                                    <Binding Path="HasFixedHeight" Converter="{StaticResource NullToVisibilityConverter}" />
-                                                </Button.Visibility>
-                                                <ui:SymbolIcon Symbol="ArrowAutofitHeight24" FontSize="14" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock DockPanel.Dock="Left" Text="⋮⋮" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                   Background="Transparent" Cursor="SizeAll" ToolTip="{loc:Tr 'Sürükleyerek taşı'}"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   PreviewMouseLeftButtonDown="OnGripMouseDown" MouseMove="OnGripMouseMove">
-                                            <TextBlock.Visibility>
-                                                <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
-                                            </TextBlock.Visibility>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    </DockPanel>
-                                    <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplateSelector="{StaticResource CardContentSelector}">
-                                        <ContentControl.Style>
-                                            <Style TargetType="ContentControl">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsHidden}" Value="True">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                    <!-- a fixed height: the content scrolls inside the card (only then, so the wheel still reaches the panel otherwise) -->
-                                                    <DataTrigger Binding="{Binding HasFixedHeight}" Value="True">
-                                                        <Setter Property="Template">
-                                                            <Setter.Value>
-                                                                <ControlTemplate TargetType="ContentControl">
-                                                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                                                        <ContentPresenter />
-                                                                    </ScrollViewer>
-                                                                </ControlTemplate>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ContentControl.Style>
-                                    </ContentControl>
-                                    <!-- the corner handle: drag to set the width in columns and the height in rows -->
-                                    <Thumb Grid.Row="0" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="20" Height="20"
-                                           Margin="0,0,-8,-8" Cursor="SizeNWSE" Panel.ZIndex="5"
-                                           DragStarted="OnCardResizeStarted" DragDelta="OnCardResizeDelta" DragCompleted="OnCardResizeCompleted"
-                                           ToolTip="{loc:Tr 'Köşeden sürükleyerek genişlik ve yüksekliği ayarla'}">
-                                        <Thumb.Visibility>
-                                            <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
-                                        </Thumb.Visibility>
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Border Background="Transparent">
-                                                    <Path Data="M 16,5 L 5,16 L 16,16 Z" Fill="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Grid>
+            </Grid>
+
+            <!-- ============ sekme çubuğu: solda sekmeler, sağda klasör / ⋯ / sekmeleri göster-gizle ============ -->
+            <Grid Grid.Row="1" Margin="28,0,24,0">
+                <Border VerticalAlignment="Bottom" Height="1" Background="#1AFFFFFF" />
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="FolderButton" Style="{StaticResource IconButtonStyle}" Command="{Binding OpenFolderCommand}">
+                            <Button.ToolTip>
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{loc:Tr 'Klasörü aç'}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Game.HasExecutable}" Value="False">
+                                                    <Setter Property="Text" Value="{loc:Tr 'Çalıştırılabilir dosya bulunamadı'}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button.ToolTip>
+                            <Grid>
+                                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="17">
+                                    <ui:SymbolIcon.Visibility>
+                                        <Binding Path="Game.HasExecutable" Converter="{StaticResource NullToVisibilityConverter}" />
+                                    </ui:SymbolIcon.Visibility>
+                                </ui:SymbolIcon>
+                                <ui:SymbolIcon Symbol="FolderProhibited24" FontSize="17" Foreground="#F2B45A">
+                                    <ui:SymbolIcon.Visibility>
+                                        <Binding Path="Game.HasExecutable" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
+                                    </ui:SymbolIcon.Visibility>
+                                </ui:SymbolIcon>
+                            </Grid>
+                        </Button>
+                        <Popup IsOpen="{Binding IsFolderNoticeOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=FolderButton}"
+                               Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True"
+                               PopupAnimation="Fade">
+                            <Border Margin="8" Padding="14,10" CornerRadius="10" MaxWidth="300" Background="#F22B2630"
+                                    BorderBrush="#66F2B45A" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Tr 'Çalıştırılabilir dosya bulunamadı'}" FontWeight="SemiBold" Foreground="#F2B45A" />
+                                    <TextBlock Text="{loc:Tr 'Oyun ayarları sekmesinden exe yolunu seçin.'}" TextWrapping="Wrap" FontSize="12.5" Margin="0,3,0,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
                             </Border>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsHidden}" Value="True">
-                                    <Setter TargetName="CardBorder" Property="Opacity" Value="0.5" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                </StackPanel>
-                </ScrollViewer>
+                        </Popup>
+                        <Button Style="{StaticResource IconButtonStyle}" Click="OnMatchClick" ToolTip="{loc:Tr 'Diğer işlemler'}">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{loc:Tr 'Exe yolunu kopyala'}" Command="{Binding CopyExePathCommand}">
+                                        <MenuItem.Icon>
+                                            <ui:SymbolIcon Symbol="Copy24" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="{loc:Tr 'Üst veri getir'}">
+                                        <MenuItem.Icon>
+                                            <ui:SymbolIcon Symbol="CloudArrowDown24" />
+                                        </MenuItem.Icon>
+                                        <MenuItem Header="{loc:Tr 'Steam\'den'}" Command="{Binding Library.MatchWithSteamCommand}"
+                                                  CommandParameter="{Binding Game}" />
+                                        <MenuItem Header="{loc:Tr 'Steam verilerini yenile'}" Command="{Binding Library.RefreshFromSteamCommand}"
+                                                  CommandParameter="{Binding Game}" />
+                                        <MenuItem Header="{loc:Tr 'SteamGridDB\'den'}" Command="{Binding Library.MatchWithSteamGridDbCommand}"
+                                                  CommandParameter="{Binding Game}" />
+                                        <MenuItem Header="{loc:Tr 'IGDB\'den'}" Command="{Binding Library.MatchWithIgdbCommand}"
+                                                  CommandParameter="{Binding Game}" />
+                                    </MenuItem>
+                                    <MenuItem Header="{loc:Tr 'Kartları düzenle'}" Command="{Binding ToggleEditLayoutCommand}">
+                                        <MenuItem.Icon>
+                                            <ui:SymbolIcon Symbol="LayoutColumnTwo24" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator />
+                                    <MenuItem Header="{loc:Tr 'Kütüphaneden kaldır'}" Click="OnRemoveClick">
+                                        <MenuItem.Icon>
+                                            <ui:SymbolIcon Symbol="Delete24" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <ui:SymbolIcon Symbol="MoreHorizontal24" FontSize="17" />
+                        </Button>
+                        <Button Style="{StaticResource IconButtonStyle}" Click="OnCardsMenuClick" ToolTip="{loc:Tr 'Kartlar: ekle / çıkar, düzenle'}">
+                            <ui:SymbolIcon Symbol="Grid24" FontSize="17" />
+                        </Button>
+                        <Button Style="{StaticResource IconButtonStyle}" Click="OnTabsMenuClick" ToolTip="{loc:Tr 'Sekmeleri göster / gizle'}">
+                            <ui:SymbolIcon Symbol="Eye24" FontSize="17" />
+                        </Button>
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Tabs}" VerticalAlignment="Bottom">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:DetailTab}">
+                                <Button Cursor="Hand" Padding="14,0" Height="40" Focusable="False"
+                                        Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding Key}">
+                                    <Button.Visibility>
+                                        <Binding Path="IsVisible" Converter="{StaticResource NullToVisibilityConverter}" />
+                                    </Button.Visibility>
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid Background="Transparent">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+                                                    <Border x:Name="Dot" Width="7" Height="7" CornerRadius="3.5" Background="#34D399" Margin="0,1,7,0"
+                                                            Visibility="Collapsed" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="Label" Text="{Binding Title}" FontSize="13" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </StackPanel>
+                                                <Border x:Name="Underline" Height="2" VerticalAlignment="Bottom" Margin="10,0" CornerRadius="1"
+                                                        Background="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Hidden" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                                                    <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Key}" Value="optiscaler">
+                                                    <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Grid>
+
+            <!-- ============ sekme içerikleri (yalnızca bu bölüm kayar) ============ -->
+            <ScrollViewer x:Name="CardsScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" ScrollChanged="OnCardsScrollChanged">
+                <Grid x:Name="CardsHost" Margin="28,18,24,28" SizeChanged="OnCardsHostSizeChanged" RequestBringIntoView="OnCardsRequestBringIntoView">
+
+                    <!-- Genel: solda öne çıkan Görseller / Hakkında / Notlarım; sağda dar sütun Etkinlik / Künye / Türler ve etiketler -->
+                    <!-- Genel: serbest kart düzeni (sürükle-bırak, köşeden boyutlandır, sütun sayısı, oyuna özel düzen) -->
+                    <StackPanel Visibility="{Binding SelectedTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=general}">
+                        <!-- kart düzeni araçları yalnızca düzenlerken görünür ("⋯ → Kartları düzenle" ile açılır, "Bitti" ile kapanır) -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
+                            <StackPanel.Visibility>
+                                <Binding Path="IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
+                            </StackPanel.Visibility>
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel.Visibility>
+                                    <Binding Path="IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
+                                </StackPanel.Visibility>
+                                <TextBlock Text="{loc:Tr 'Kart sütunu'}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <ComboBox ItemsSource="{x:Static vm:GamePanelViewModel.CardColumnOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                          SelectedValue="{Binding CardColumns}" MinWidth="86" FontSize="12" Margin="0,0,14,0" />
+                                <TextBlock Text="{loc:Tr 'Görsel sütunu'}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <ComboBox ItemsSource="{x:Static vm:GamePanelViewModel.GalleryColumnOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                          SelectedValue="{Binding GalleryColumns}" MinWidth="64" FontSize="12" Margin="0,0,14,0" />
+                            </StackPanel>
+                        <ui:Button Padding="12,4" FontSize="12" Command="{Binding ToggleEditLayoutCommand}"
+                                   ToolTip="{loc:Tr 'Kartları taşı, boyutlandır, göster veya gizle'}">
+                            <ui:Button.Style>
+                                <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                    <Setter Property="Content" Value="{loc:Tr 'Düzenle'}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEditingLayout}" Value="True">
+                                            <Setter Property="Content" Value="{loc:Tr 'Bitti'}" />
+                                            <Setter Property="Appearance" Value="Primary" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:Button.Style>
+                        </ui:Button>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Cards}" AllowDrop="True" Background="Transparent"
+                                      DragOver="OnHostDragOver" Drop="OnHostDrop">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ctrl:MasonryPanel Columns="{Binding CardColumns}" ActualColumns="{Binding ActualCardColumns, Mode=OneWayToSource}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:DetailCardViewModel}">
+                                    <Border x:Name="CardBorder" Style="{StaticResource CardStyle}" AllowDrop="True"
+                                            Height="{Binding CardHeight}"
+                                            ContextMenu="{StaticResource CardMenu}"
+                                            DragOver="OnCardDragOver" DragLeave="OnCardDragLeave" Drop="OnCardDrop">
+                                        <Border.Visibility>
+                                            <Binding Path="IsShown" Converter="{StaticResource NullToVisibilityConverter}" />
+                                        </Border.Visibility>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                            </Grid.RowDefinitions>
+                                            <DockPanel Grid.Row="0" Margin="0,0,0,9" Height="24">
+                                                <Button x:Name="EyeButton" DockPanel.Dock="Right" Style="{StaticResource SmallIconButtonStyle}"
+                                                        Click="OnToggleCardHiddenClick">
+                                                    <Button.Visibility>
+                                                        <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
+                                                    </Button.Visibility>
+                                                    <Grid>
+                                                        <ui:SymbolIcon Symbol="Eye24" FontSize="14" />
+                                                        <ui:SymbolIcon Symbol="EyeOff24" FontSize="14">
+                                                            <ui:SymbolIcon.Visibility>
+                                                                <Binding Path="IsHidden" Converter="{StaticResource NullToVisibilityConverter}" />
+                                                            </ui:SymbolIcon.Visibility>
+                                                        </ui:SymbolIcon>
+                                                    </Grid>
+                                                    <Button.ToolTip>
+                                                        <ToolTip Content="{loc:Tr 'Bu oyunda göster / gizle'}" />
+                                                    </Button.ToolTip>
+                                                </Button>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                    <StackPanel.Visibility>
+                                                        <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
+                                                    </StackPanel.Visibility>
+                                                    <Button Style="{StaticResource SmallIconButtonStyle}" Click="OnSpanMinusClick" ToolTip="{loc:Tr 'Bir sütun daralt'}">
+                                                        <ui:SymbolIcon Symbol="Subtract24" FontSize="14" />
+                                                    </Button>
+                                                    <TextBlock Text="{Binding SpanText}" FontSize="11" VerticalAlignment="Center" MinWidth="26" TextAlignment="Center"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               ToolTip="{loc:Tr 'Kartın kapladığı sütun sayısı'}" />
+                                                    <Button Style="{StaticResource SmallIconButtonStyle}" Click="OnSpanPlusClick" ToolTip="{loc:Tr 'Bir sütun genişlet'}">
+                                                        <ui:SymbolIcon Symbol="Add24" FontSize="14" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource SmallIconButtonStyle}" Click="OnResetCardHeightClick" ToolTip="{loc:Tr 'Yüksekliği içeriğe uydur'}">
+                                                        <Button.Visibility>
+                                                            <Binding Path="HasFixedHeight" Converter="{StaticResource NullToVisibilityConverter}" />
+                                                        </Button.Visibility>
+                                                        <ui:SymbolIcon Symbol="ArrowAutofitHeight24" FontSize="14" />
+                                                    </Button>
+                                                </StackPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="⋮⋮" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                           Background="Transparent" Cursor="SizeAll" ToolTip="{loc:Tr 'Sürükleyerek taşı'}"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           PreviewMouseLeftButtonDown="OnGripMouseDown" MouseMove="OnGripMouseMove">
+                                                    <TextBlock.Visibility>
+                                                        <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
+                                                    </TextBlock.Visibility>
+                                                </TextBlock>
+                                                <Border Width="24" Height="24" CornerRadius="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                        Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                                                    <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="14"
+                                                                   Foreground="{DynamicResource SystemAccentColorSecondaryBrush}" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" />
+                                            </DockPanel>
+                                            <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplateSelector="{StaticResource CardContentSelector}">
+                                                <ContentControl.Style>
+                                                    <Style TargetType="ContentControl">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                            <!-- a fixed height: the content scrolls inside the card (only then, so the wheel still reaches the panel otherwise) -->
+                                                            <DataTrigger Binding="{Binding HasFixedHeight}" Value="True">
+                                                                <Setter Property="Template">
+                                                                    <Setter.Value>
+                                                                        <ControlTemplate TargetType="ContentControl">
+                                                                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                                                <ContentPresenter />
+                                                                            </ScrollViewer>
+                                                                        </ControlTemplate>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ContentControl.Style>
+                                            </ContentControl>
+                                            <!-- the corner handle: drag to set the width in columns and the height in rows -->
+                                            <Thumb Grid.Row="0" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="20" Height="20"
+                                                   Margin="0,0,-8,-8" Cursor="SizeNWSE" Panel.ZIndex="5"
+                                                   DragStarted="OnCardResizeStarted" DragDelta="OnCardResizeDelta" DragCompleted="OnCardResizeCompleted"
+                                                   ToolTip="{loc:Tr 'Köşeden sürükleyerek genişlik ve yüksekliği ayarla'}">
+                                                <Thumb.Visibility>
+                                                    <Binding Path="Panel.IsEditingLayout" Converter="{StaticResource NullToVisibilityConverter}" />
+                                                </Thumb.Visibility>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border Background="Transparent">
+                                                            <Path Data="M 16,5 L 5,16 L 16,16 Z" Fill="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                                            <Setter TargetName="CardBorder" Property="Opacity" Value="0.5" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <Border Style="{StaticResource PanelCardStyle}"
+                            Visibility="{Binding SelectedTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=achievements}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Card.achievements}" />
+                    </Border>
+
+                    <Border Style="{StaticResource PanelCardStyle}"
+                            Visibility="{Binding SelectedTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=gallery}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Card.gallery}" />
+                    </Border>
+
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Tab.optiscaler}"
+                                    Visibility="{Binding SelectedTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=optiscaler}" />
+
+                    <!-- Oyun ayarları: tam genişlik, alt sekmeler (Bilgiler / Başlatma / OptiScaler); her şey kendiliğinden kaydedilir -->
+                    <Grid Visibility="{Binding SelectedTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=settings}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid.Resources>
+                            <Style x:Key="SubTabButton" TargetType="Button">
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="Focusable" Value="False" />
+                                <Setter Property="Margin" Value="0,0,6,0" />
+                                <Setter Property="Command" Value="{Binding SelectSettingsSubTabCommand}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bg" CornerRadius="15" Padding="15,6" Background="#0FFFFFFF">
+                                                <ContentPresenter x:Name="Text" TextElement.FontSize="12.5"
+                                                                  TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bg" Property="Background" Value="#1FFFFFFF" />
+                                                </Trigger>
+                                                <Trigger Property="Tag" Value="on">
+                                                    <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                    <Setter TargetName="Text" Property="TextElement.Foreground" Value="White" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                            <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource SmallLabelStyle}">
+                                <Setter Property="Margin" Value="0,0,0,4" />
+                            </Style>
+                            <Style x:Key="FieldHint" TargetType="TextBlock" BasedOn="{StaticResource SmallLabelStyle}">
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                                <Setter Property="Margin" Value="0,5,0,0" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                            </Style>
+                            <Style x:Key="SettingsCard" TargetType="Border" BasedOn="{StaticResource PanelCardStyle}">
+                                <Setter Property="Padding" Value="20,16,20,20" />
+                                <Setter Property="Margin" Value="0,0,0,14" />
+                            </Style>
+                        </Grid.Resources>
+
+                        <!-- alt sekmeler -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <Button CommandParameter="info">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SubTabButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SettingsSubTab}" Value="info">
+                                                <Setter Property="Tag" Value="on" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Info24" FontSize="14" Margin="0,0,6,0" />
+                                    <TextBlock Text="{loc:Tr 'Bilgiler'}" />
+                                </StackPanel>
+                            </Button>
+                            <Button CommandParameter="launch">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SubTabButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SettingsSubTab}" Value="launch">
+                                                <Setter Property="Tag" Value="on" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Rocket24" FontSize="14" Margin="0,0,6,0" />
+                                    <TextBlock Text="{loc:Tr 'Başlatma'}" />
+                                </StackPanel>
+                            </Button>
+                            <Button CommandParameter="optiscaler"
+                                    Visibility="{Binding IsOptiScalerEnabled, Converter={StaticResource NullToVisibilityConverter}}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SubTabButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SettingsSubTab}" Value="optiscaler">
+                                                <Setter Property="Tag" Value="on" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="7" Height="7" CornerRadius="3.5" Background="#34D399" Margin="0,1,7,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="OptiScaler" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <Grid x:Name="SettingsPages" Grid.Row="1">
+                            <!-- Bilgiler: solda kimlik ve dosyalar, sağda geniş açıklama -->
+                            <Grid x:Name="SubPage_info"
+                                  Visibility="{Binding SettingsSubTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=info}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MinWidth="320" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="1.15*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsCard}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Tr 'Kimlik'}" Style="{StaticResource CardTitleStyle}" />
+                                            <TextBlock Text="{loc:Tr 'Ad'}" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" FontSize="15" />
+                                            <TextBlock Text="{loc:Tr 'Türler'}" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+                                            <ui:TextBox Text="{Binding EditGenres, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{loc:Tr 'Virgülle ayırın: Aksiyon, RPG'}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsCard}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Tr 'Dosyalar'}" Style="{StaticResource CardTitleStyle}" />
+                                            <TextBlock Text="{loc:Tr 'Çalıştırılabilir dosya (exe)'}" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox Text="{Binding EditExecutablePath, UpdateSourceTrigger=LostFocus}" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                <ui:Button Content="{loc:Tr 'Gözat...'}" Command="{Binding BrowseExecutableCommand}" Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,0" />
+                                                <ui:Button Content="{loc:Tr 'Exe\'yi Steam\'den bul'}" Command="{Binding FindSteamExeCommand}" Icon="{ui:SymbolIcon Search24}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding SteamFindMessage}" Style="{StaticResource FieldHint}"
+                                                       Visibility="{Binding SteamFindMessage, Converter={StaticResource NullToVisibilityConverter}}" />
+                                            <TextBlock Text="{loc:Tr 'Oyun klasörü'}" Style="{StaticResource FieldLabel}" Margin="0,16,0,4" />
+                                            <Border CornerRadius="6" Background="#0AFFFFFF" Padding="10,7">
+                                                <TextBlock Text="{Binding EditFolderPath}" TextWrapping="Wrap" FontSize="12.5" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <Border Grid.Column="2" Style="{StaticResource SettingsCard}" VerticalAlignment="Stretch">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Top" Text="{loc:Tr 'Açıklama'}" Style="{StaticResource CardTitleStyle}" />
+                                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource FieldHint}"
+                                                   Text="{loc:Tr 'Elle yazdığınız açıklama Steam\'den gelen biçimli açıklamanın yerini alır.'}" />
+                                        <ui:TextBox Text="{Binding EditDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                                    MinHeight="260" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Başlatma: dört grup, iki sütun -->
+                            <Grid x:Name="SubPage_launch"
+                                  Visibility="{Binding SettingsSubTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=launch}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsCard}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Tr 'Doğrudan başlatma'}" Style="{StaticResource CardTitleStyle}" />
+                                            <TextBlock Text="{loc:Tr 'Argümanlar'}" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox Text="{Binding LaunchArguments, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="-windowed -nointro" />
+                                            <TextBlock Text="{loc:Tr 'Çalışma klasörü'}" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <ui:TextBox Text="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{loc:Tr 'Boşsa exe\'nin klasörü'}" />
+                                                <ui:Button Grid.Column="1" Content="{loc:Tr 'Gözat...'}" Command="{Binding BrowseWorkingDirectoryCommand}" Margin="8,0,0,0" />
+                                            </Grid>
+                                            <CheckBox Content="{loc:Tr 'Yönetici olarak çalıştır'}" IsChecked="{Binding RunAsAdmin}" Margin="0,14,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsCard}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Tr 'Süre takibi'}" Style="{StaticResource CardTitleStyle}" />
+                                            <TextBlock Text="{loc:Tr 'Süre takibi için işlem adı'}" Style="{StaticResource FieldLabel}" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <ui:TextBox Text="{Binding TrackedProcessName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Game-Win64-Shipping.exe" />
+                                                <ui:Button Grid.Column="1" Content="{loc:Tr 'Gözat...'}" Command="{Binding BrowseTrackedProcessCommand}" Margin="8,0,0,0" />
+                                            </Grid>
+                                            <TextBlock Style="{StaticResource FieldHint}"
+                                                       Text="{loc:Tr 'Oyunun kendi başlatıcısı varsa, gerçek oyun exe\'sinin adını yazın (birden fazlaysa virgülle ayırın). Boşsa seçili exe izlenir.'}" />
+                                            <TextBlock Text="{loc:Tr 'Süre takibi için bir exe seçin veya işlem adı yazın; yoksa bu oyunun süresi sayılmaz.'}"
+                                                       Style="{StaticResource FieldHint}" Foreground="#F2B45A"
+                                                       Visibility="{Binding Game.LacksPlaytimeTracking, Converter={StaticResource NullToVisibilityConverter}}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <Border Style="{StaticResource SettingsCard}">
+                                        <StackPanel>
+                                            <TextBlock Text="Steam" Style="{StaticResource CardTitleStyle}" />
+                                            <CheckBox Content="{loc:Tr 'Steam\'den başlat'}" IsChecked="{Binding LaunchViaSteam}" />
+                                            <TextBlock Text="{loc:Tr 'Steam Uygulama Kimliği'}" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
+                                            <ui:TextBox Text="{Binding SteamAppIdText, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{loc:Tr 'Steam\'den eşleştirince otomatik dolar'}" />
+                                            <TextBlock Style="{StaticResource FieldHint}"
+                                                       Text="{loc:Tr 'Açıkken oyun Steam üzerinden başlar (argümanlar Steam\'e iletilir); çalışma klasörü kullanılmaz.'}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsCard}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Tr 'Başka başlatıcı'}" Style="{StaticResource CardTitleStyle}" />
+                                            <TextBlock Text="{loc:Tr 'Başlatma adresi'}" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox Text="{Binding LaunchUri, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="com.epicgames.launcher://apps/..." />
+                                            <TextBlock Style="{StaticResource FieldHint}"
+                                                       Text="{loc:Tr 'Epic, GOG, Battle.net, Xbox gibi başlatıcılar için. Doluysa exe ve Steam seçeneği yerine bu adres açılır.'}" />
+                                            <TextBlock Text="{loc:Tr 'Geçerli bir adres girin (örn. epic://...) veya boş bırakın.'}" Style="{StaticResource FieldHint}" Foreground="#F2B45A"
+                                                       Visibility="{Binding IsLaunchUriInvalid, Converter={StaticResource NullToVisibilityConverter}}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- OptiScaler (mod açıkken) -->
+                            <ContentControl x:Name="SubPage_optiscaler" Content="{Binding}" ContentTemplate="{StaticResource Tab.optiscaler}"
+                                            Visibility="{Binding SettingsSubTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=optiscaler}" />
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </ScrollViewer>
         </Grid>
 
         <!-- ============ full-size screenshot viewer ============ -->
@@ -1031,7 +1843,7 @@
 
             <Grid Grid.Row="1" Margin="20,8">
                 <Image Source="{Binding VideoFrame}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                <Button Style="{StaticResource OverlayHitButtonStyle}" Command="{Binding ToggleVideoPlayCommand}" />
+                <Button Style="{StaticResource VideoHitButtonStyle}" Command="{Binding ToggleVideoPlayCommand}" />
                 <ui:ProgressRing IsIndeterminate="{Binding IsVideoLoading, Mode=OneWay}" Width="56" Height="56" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <ui:ProgressRing.Visibility>
                         <Binding Path="IsVideoLoading" Converter="{StaticResource NullToVisibilityConverter}" />

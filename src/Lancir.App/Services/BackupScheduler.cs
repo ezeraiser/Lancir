@@ -17,13 +17,15 @@ public sealed class BackupScheduler(BackupService backups, PlaytimeTracker track
 
     public void Start()
     {
-        tracker.RunningChanged += (gameId, running) =>
+#pragma warning disable CS4014 // fire-and-forget: backup takes over when the game ends
+        tracker.RunningChanged += (gameId, _, running) =>
         {
             if (!running && _waitingForGameToEnd)
             {
-                _ = CheckAsync();
+                CheckAsync();
             }
         };
+#pragma warning restore CS4014
         CheckRequested += () => _ = CheckAsync();
         _ = Task.Run(RunAsync);
     }

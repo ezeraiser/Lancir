@@ -1,4 +1,4 @@
-using Lancir.Core.Data;
+﻿using Lancir.Core.Data;
 using Lancir.Core.GridImages;
 using Lancir.Core.Matching;
 using Lancir.Core.Models;
@@ -311,15 +311,59 @@ public sealed class LibraryService
     /// together with the reason, so the card never goes empty just because the network is down.
     /// </summary>
     public async Task<AchievementsView> GetAchievementsAsync(
-        int? steamAppId, string gameName, bool refresh, CancellationToken cancellationToken = default)
+        int? steamAppId, string gameName, bool refresh, CancellationToken cancellationToken = default,
+        string? folderPath = null, string? executablePath = null)
     {
         // Deliberately no database access: this runs on every game selection, possibly overlapping other
         // work on the (single-threaded) context, so the caller passes what it already knows.
-        if (steamAppId is not { } appId)
+        var readLocal = _settingsService.Load().ReadLocalAchievements;
+
+        // Steam kimliği yoksa (GOG, Epic, DRM'siz oyun) oyun klasöründeki steam_appid.txt / ayar dosyalarından bulunur.
+        var appId = steamAppId ?? (readLocal ? LocalAchievements.DetectAppId(folderPath, executablePath) : null);
+        if (appId is not { } id)
         {
             return AchievementsView.Empty(AchievementsStatus.NoSteamId);
         }
 
+        var view = await GetSteamAchievementsAsync(id, gameName, refresh, cancellationToken) with { AppId = id };
+        if (view.Items.Count == 0)
+        {
+            return view;
+        }
+
+        if (!readLocal)
+        {
+            return WithManual(view, id);
+        }
+
+        // Yerel başarım dosyaları (oyun Steam dışından oynanınca) listenin üstüne işlenir; önbelleğe yazılmaz, her seferinde okunur.
+        var items = view.Items;
+        var states = LocalAchievements.ReadStates(id);
+        if (states.Count > 0)
+        {
+            items = LocalAchievements.Apply(items, states);
+        }
+
+        // Ubisoft katmanı (upc_r2): kimlikleri Steam'dekilerden farklı, ada göre eşleştirilir.
+        if (LocalAchievements.DetectUplayId(folderPath, executablePath) is { } uplayId)
+        {
+            var byName = LocalAchievements.ReadUplayStatesByName(uplayId, folderPath, executablePath);
+            _log.Log($"Başarımlar: '{gameName}' Ubisoft katmanı (id={uplayId}), {byName.Count(kv => kv.Value.Achieved)} açık kayıt.");
+            items = LocalAchievements.ApplyByName(items, byName);
+        }
+
+        return WithManual(ReferenceEquals(items, view.Items) ? view : view with { Items = items }, id);
+    }
+
+    /// <summary>Elle işaretlenenler en son işlenir: başka kaynakta açık olan başarıma dokunmaz.</summary>
+    private static AchievementsView WithManual(AchievementsView view, int appId)
+    {
+        var manual = ManualAchievements.AsStates(appId);
+        return manual.Count == 0 ? view : view with { Items = LocalAchievements.Apply(view.Items, manual, markManual: true) };
+    }
+
+    private async Task<AchievementsView> GetSteamAchievementsAsync(int appId, string gameName, bool refresh, CancellationToken cancellationToken)
+    {
         var cached = AchievementCache.Load(appId);
         if (cached is not null && !refresh)
         {
@@ -328,24 +372,36 @@ public sealed class LibraryService
 
         var profile = _settingsService.Load().SteamProfile;
         var apiKey = _settingsService.GetSteamApiKey();
+        AchievementsView fresh;
         if (string.IsNullOrWhiteSpace(profile) || string.IsNullOrWhiteSpace(apiKey))
         {
-            return cached ?? AchievementsView.Empty(AchievementsStatus.NotConfigured);
+            // Steam hesabı bağlı değil: liste yine de herkese açık şemadan (anahtarsız) gelir, hepsi kilitli başlar.
+            fresh = await _steamAchievementsClient.GetPublicAchievementsAsync(appId, AppLanguage.SteamLanguage, cancellationToken);
         }
-
-        if (_resolvedSteamId is not { } resolved || resolved.Profile != profile)
+        else
         {
-            var steamId = await _steamLibraryClient.ResolveSteamIdAsync(profile, cancellationToken);
-            if (steamId is null)
+            if (_resolvedSteamId is not { } resolved || resolved.Profile != profile)
             {
-                return cached ?? AchievementsView.Empty(AchievementsStatus.ProfileNotFound);
+                var steamId = await _steamLibraryClient.ResolveSteamIdAsync(profile, cancellationToken);
+                if (steamId is null)
+                {
+                    return cached ?? AchievementsView.Empty(AchievementsStatus.ProfileNotFound);
+                }
+
+                _resolvedSteamId = (profile, steamId);
             }
 
-            _resolvedSteamId = (profile, steamId);
+            fresh = await _steamAchievementsClient.GetAchievementsAsync(
+                apiKey, _resolvedSteamId!.Value.SteamId, appId, AppLanguage.SteamLanguage, cancellationToken);
+
+            // Anahtarlı şema gizli başarımların açıklamasını boş verir; Steam'in herkese açık listesi gerçek metni içerir.
+            if (fresh.Items.Any(a => a.Hidden && string.IsNullOrWhiteSpace(a.Description)))
+            {
+                var open = await _steamAchievementsClient.GetPublicAchievementsAsync(appId, AppLanguage.SteamLanguage, cancellationToken);
+                fresh = fresh with { Items = SteamAchievementsClient.FillHiddenDescriptions(fresh.Items, open.Items) };
+            }
         }
 
-        var fresh = await _steamAchievementsClient.GetAchievementsAsync(
-            apiKey, _resolvedSteamId!.Value.SteamId, appId, AppLanguage.SteamLanguage, cancellationToken);
         _log.Log($"Başarımlar: '{gameName}' durum={fresh.Status}, {fresh.Items.Count} başarım.");
 
         if (fresh.Status is AchievementsStatus.Ok or AchievementsStatus.NoAchievements)
@@ -428,9 +484,36 @@ public sealed class LibraryService
     /// <summary>Returns the library newest-added-first, per the library view's sort order.</summary>
     public async Task<List<LibraryGame>> GetLibraryAsync(CancellationToken cancellationToken = default)
     {
-        return await _dbContext.Games
+        // Bağlam zaten izlediği kayıtları sorgudan gelen değerlerle güncellemez (eski değeri döndürür). Başka bağlamlar
+        // (süre takibi, eşleştirme, görsel sıkıştırma) aynı veritabanına yazdığından satırlar taze okunur ve izlenen
+        // kopyalara aktarılır; kaydedilmeyi bekleyen kendi düzenlemelerimiz (Modified) korunur.
+        var fresh = await _dbContext.Games
+            .AsNoTracking()
             .OrderByDescending(g => g.AddedAtUtc)
             .ToListAsync(cancellationToken);
+
+        var tracked = _dbContext.ChangeTracker.Entries<LibraryGame>().ToDictionary(e => e.Entity.Id);
+        var result = new List<LibraryGame>(fresh.Count);
+        foreach (var row in fresh)
+        {
+            if (tracked.TryGetValue(row.Id, out var entry))
+            {
+                if (entry.State == EntityState.Unchanged)
+                {
+                    entry.CurrentValues.SetValues(row);
+                    entry.OriginalValues.SetValues(row);
+                }
+
+                result.Add(entry.Entity);
+            }
+            else
+            {
+                _dbContext.Games.Attach(row);
+                result.Add(row);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -523,6 +606,23 @@ public sealed class LibraryService
 
         return game;
     }
+
+    /// <summary>Reloads a single library game straight from the database, bypassing the context cache.
+    /// Use this after another DbContext (e.g. a details editor) wrote changes, so the caller sees the fresh values at once.</summary>
+    public async Task<LibraryGame?> RefreshGameAsync(int gameId, CancellationToken cancellationToken = default)
+    {
+        var game = await _dbContext.Games.FindAsync([gameId], cancellationToken);
+        // Kaydedilmeyi bekleyen kendi düzenlemelerimiz varsa yeniden yükleme onları silerdi; o durumda olduğu gibi bırak.
+        if (game is not null && _dbContext.Entry(game).State == EntityState.Unchanged)
+        {
+            await _dbContext.Entry(game).ReloadAsync(cancellationToken);
+        }
+
+        return game;
+    }
+
+    /// <summary>Değişiklik bu servisin kendi bağlamından mı geldi (o zaman yenilemeye gerek yok).</summary>
+    public bool OwnsContext(object context) => ReferenceEquals(context, _dbContext);
 
     /// <summary>Saves changes made directly to tracked library games (favorite, status, notes, ...).</summary>
     public Task SaveAsync(CancellationToken cancellationToken = default) => _dbContext.SaveChangesAsync(cancellationToken);

@@ -8,8 +8,11 @@ namespace Lancir.App.ViewModels;
 
 public sealed partial class LibraryGameViewModel : ObservableObject
 {
-    public LibraryGameViewModel(LibraryGame game)
+    private readonly LibraryService _libraryService;
+
+    public LibraryGameViewModel(LibraryGame game, LibraryService libraryService)
     {
+        _libraryService = libraryService;
         Game = game;
         _displayName = game.DisplayName;
         _playtimeSeconds = game.PlaytimeSeconds;
@@ -63,6 +66,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.IsFavorite = value;
                 OnPropertyChanged();
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -76,6 +80,8 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.Status = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(StatusText));
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -89,6 +95,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.UserRating = value;
                 OnPropertyChanged();
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -102,6 +109,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.Notes = value;
                 OnPropertyChanged();
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -115,6 +123,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.LaunchArguments = value;
                 OnPropertyChanged();
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -128,6 +137,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.WorkingDirectory = value;
                 OnPropertyChanged();
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -140,6 +150,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
     {
         Game.UserTags = string.Join(",", tags);
         OnPropertyChanged(nameof(UserTags));
+        _ = _libraryService.SaveAsync();
     }
 
     /// <summary>True while the game's executable is running (set by the playtime tracker).</summary>
@@ -164,6 +175,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.RunAsAdmin = value;
                 OnPropertyChanged();
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -179,6 +191,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanLaunch));
                 OnPropertyChanged(nameof(LacksPlaytimeTracking));
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -194,6 +207,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanLaunch));
                 OnPropertyChanged(nameof(LacksPlaytimeTracking));
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -209,6 +223,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanLaunch));
                 OnPropertyChanged(nameof(LacksPlaytimeTracking));
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -223,6 +238,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
                 Game.TrackedProcessName = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(LacksPlaytimeTracking));
+                _ = _libraryService.SaveAsync();
             }
         }
     }
@@ -245,11 +261,40 @@ public sealed partial class LibraryGameViewModel : ObservableObject
 
     public string AddedTooltip => Loc.F("Kütüphanede {0} gündür", Math.Max(0, (DateTime.UtcNow - Game.AddedAtUtc).Days));
 
+    /// <summary>Liste satırındaki durum adı (yanındaki renkli nokta XAML'de duruma göre seçilir).</summary>
+    public string StatusText => Status switch
+    {
+        GameStatus.Playing => Loc.T("Oynuyorum"),
+        GameStatus.Finished => Loc.T("Bitirdim"),
+        GameStatus.Dropped => Loc.T("Bıraktım"),
+        _ => Loc.T("Listede"),
+    };
+
+    /// <summary>Liste satırının ikinci satırındaki son oynama bilgisi; hiç oynanmadıysa boş (satırda yalnızca durum kalır).</summary>
+    public string? ListLastPlayedText => Game.LastPlayedUtc is { } last ? TimeText.Relative(last) : null;
+
+    /// <summary>Liste satırının sağındaki kısa süre ("42:18" = 42 sa 18 dk); hiç oynanmadıysa "—".</summary>
+    public string ShortPlaytimeText => PlaytimeSeconds <= 0
+        ? "—"
+        : $"{PlaytimeSeconds / 3600}:{PlaytimeSeconds % 3600 / 60:00}";
+
     /// <summary>Re-reads the play statistics after the tracker updated the game.</summary>
+    /// <summary>
+    /// Altındaki kayıt başka bir yerde yeniden yüklendi (ayrıntı penceresi, eşleştirme, süre takibi, görsel sıkıştırma):
+    /// kopyalanan alanları eşitle ve tüm bağlamaları yenile.
+    /// </summary>
+    public void ReloadFromGame()
+    {
+        DisplayName = Game.DisplayName;
+        PlaytimeSeconds = Game.PlaytimeSeconds;
+        OnPropertyChanged(string.Empty);
+    }
+
     public void RefreshPlayStats()
     {
         OnPropertyChanged(nameof(TotalPlaytimeText));
         OnPropertyChanged(nameof(LastPlayedText));
+        OnPropertyChanged(nameof(ListLastPlayedText));
         OnPropertyChanged(nameof(LastPlayedTooltip));
         OnPropertyChanged(nameof(AveragePlaytimeText));
         OnPropertyChanged(nameof(PlayCountTooltip));
@@ -305,6 +350,7 @@ public sealed partial class LibraryGameViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(PlaytimeText))]
     [NotifyPropertyChangedFor(nameof(TotalPlaytimeText))]
     [NotifyPropertyChangedFor(nameof(AveragePlaytimeText))]
+    [NotifyPropertyChangedFor(nameof(ShortPlaytimeText))]
     private long _playtimeSeconds;
 
     /// <summary>"Oynanma: 3 sa 20 dk", or "Henüz oynanmadı" when there's no recorded time.</summary>

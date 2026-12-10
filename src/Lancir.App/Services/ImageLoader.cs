@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -312,13 +312,15 @@ public static class ImageLoader
 
             // WPF keeps its own cache of decoded pictures keyed by path: a cover re-downloaded under the same path would come back as
             // the OLD picture. This loader has its own cache that checks the file's modification time, so skip WPF's.
-            image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+            // Bellekten okunan resimde bu seçenek verilmez: WPF adresi olmayan resmi kendi önbelleğinden silmeye çalışıp
+            // ArgumentNullException fırlatıyor (indirilen başarım simgeleri bu yüzden hiç görünmüyordu).
             if (bytes is not null)
             {
                 image.StreamSource = new MemoryStream(bytes, writable: false);
             }
             else
             {
+                image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
                 image.UriSource = new Uri(path!, UriKind.Absolute);
             }
 

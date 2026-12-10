@@ -38,6 +38,8 @@ public sealed class MemoryTrimmer
     public MemoryTrimmer(Window window, SettingsService settings)
     {
         _settings = settings;
+        // önbellek sınırı değişince bir sonraki denetimi beklemeden uygula
+        settings.SettingsChanged += () => ApplyCacheBudget(settings.Load());
 
         _checkTimer = new DispatcherTimer { Interval = CheckInterval };
         _checkTimer.Tick += (_, _) => CheckThreshold();

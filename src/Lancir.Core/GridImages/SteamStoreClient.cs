@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -332,6 +332,8 @@ public sealed partial class SteamStoreClient : ISteamStoreClient
         text = ImageTagRegex().Replace(text, ImageMarker);
         text = MediaBlockRegex().Replace(text, "");
         text = HeadingRegex().Replace(text, HeadingText);
+        // kalın vurgular "**…**" olarak korunur (detay panelindeki otomatik alıntı için); düz açıklamada kaldırılır
+        text = BoldRegex().Replace(text, match => match.Groups[2].Value.Trim().Length == 0 ? match.Groups[2].Value : "**" + match.Groups[2].Value.Trim() + "**");
         text = ListItemRegex().Replace(text, "\n- ");
         text = LineBreakRegex().Replace(text, "\n");
         text = ParagraphStartRegex().Replace(text, "\n");
@@ -419,11 +421,14 @@ public sealed partial class SteamStoreClient : ISteamStoreClient
             return null;
         }
 
-        var plain = MediaLineRegex().Replace(rich, "\u0001");
+        var plain = MediaLineRegex().Replace(rich.Replace("**", "", StringComparison.Ordinal), "\u0001");
         var lines = plain.Split('\n').Where(line => !line.StartsWith('\u0001'));
         var text = BlankRunRegex().Replace(string.Join("\n", lines), "\n\n").Trim();
         return text.Length == 0 ? null : text;
     }
+
+    [GeneratedRegex(@"<(b|strong)(?:\s[^>]*)?>(.*?)</\1>",RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex BoldRegex();
 
     [GeneratedRegex("<img[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex ImageTagRegex();

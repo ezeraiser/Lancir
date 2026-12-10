@@ -7,6 +7,7 @@
              xmlns:vm="clr-namespace:Lancir.App.ViewModels"
              xmlns:ctrl="clr-namespace:Lancir.App.Controls"
              xmlns:svc="clr-namespace:Lancir.App.Services"
+             xmlns:core="clr-namespace:Lancir.Core.Models;assembly=Lancir.Core"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:LibraryViewModel}">
@@ -137,6 +138,14 @@
                                 <CheckBox Content="{loc:Tr 'Listede'}" IsChecked="{Binding FilterBacklog}" />
                                 <Border Height="1" Margin="0,6" Background="{DynamicResource TextFillColorTertiaryBrush}" Opacity="0.4" />
                                 <CheckBox Content="{loc:Tr 'Yalnızca favoriler'}" IsChecked="{Binding FilterFavorites}" />
+                                <!-- gruplama yalnızca liste görünümünde -->
+                                <StackPanel>
+                                    <StackPanel.Visibility>
+                                        <Binding Path="IsListView" Converter="{StaticResource NullToVisibilityConverter}" />
+                                    </StackPanel.Visibility>
+                                    <Border Height="1" Margin="0,6" Background="{DynamicResource TextFillColorTertiaryBrush}" Opacity="0.4" />
+                                    <CheckBox Content="{loc:Tr 'Duruma göre grupla'}" IsChecked="{Binding GroupByStatus}" />
+                                </StackPanel>
                                 <ui:Button Content="{loc:Tr 'Filtreyi temizle'}" Command="{Binding ClearFiltersCommand}" Appearance="Transparent"
                                            Padding="8,4" Margin="0,8,0,0" HorizontalAlignment="Left">
                                     <ui:Button.Visibility>
@@ -160,6 +169,55 @@
                 </StackPanel.Visibility>
                 <ui:ProgressRing IsIndeterminate="{Binding IsMatchJobRunning, Mode=OneWay}" Width="16" Height="16" Margin="0,0,8,0" />
                 <TextBlock Text="{Binding MatchJobText}" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <!-- arama kutusu ve etkin filtre çipleri (× ile tek tek kapatılır) -->
+            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
+                <ui:TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{loc:Tr 'Oyun ara'}"
+                            Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True" MaxWidth="420" HorizontalAlignment="Stretch" />
+                <WrapPanel Margin="0,8,0,0">
+                    <WrapPanel.Visibility>
+                        <Binding Path="HasActiveFilter" Converter="{StaticResource NullToVisibilityConverter}" />
+                    </WrapPanel.Visibility>
+                    <WrapPanel.Resources>
+                        <Style x:Key="FilterChip" TargetType="Button">
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="Margin" Value="0,0,6,6" />
+                            <Setter Property="ToolTip" Value="{loc:Tr 'Filtreyi kaldır'}" />
+                            <Setter Property="Command" Value="{Binding RemoveFilterCommand}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bg" CornerRadius="12" Height="24" Padding="9,0,7,0" Background="#14FFFFFF">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="7" Height="7" CornerRadius="2" Margin="0,1,6,0" Background="{TemplateBinding Background}" />
+                                                <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="11.5" TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <TextBlock Text="×" Margin="6,0,0,1" FontSize="13" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bg" Property="Background" Value="#26FFFFFF" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </WrapPanel.Resources>
+                    <Button Style="{StaticResource FilterChip}" CommandParameter="Playing" Background="#60A5FA" Content="{loc:Tr 'Oynuyorum'}"
+                            Visibility="{Binding FilterPlaying, Converter={StaticResource NullToVisibilityConverter}}" />
+                    <Button Style="{StaticResource FilterChip}" CommandParameter="Finished" Background="#34D399" Content="{loc:Tr 'Bitirdim'}"
+                            Visibility="{Binding FilterFinished, Converter={StaticResource NullToVisibilityConverter}}" />
+                    <Button Style="{StaticResource FilterChip}" CommandParameter="Dropped" Background="#94A3B8" Content="{loc:Tr 'Bıraktım'}"
+                            Visibility="{Binding FilterDropped, Converter={StaticResource NullToVisibilityConverter}}" />
+                    <Button Style="{StaticResource FilterChip}" CommandParameter="Backlog" Background="#F2B45A" Content="{loc:Tr 'Listede'}"
+                            Visibility="{Binding FilterBacklog, Converter={StaticResource NullToVisibilityConverter}}" />
+                    <Button Style="{StaticResource FilterChip}" CommandParameter="Favorites" Background="#FFD166" Content="{loc:Tr 'Yalnızca favoriler'}"
+                            Visibility="{Binding FilterFavorites, Converter={StaticResource NullToVisibilityConverter}}" />
+                    <ui:Button Content="{loc:Tr 'Filtreyi temizle'}" Command="{Binding ClearFiltersCommand}" Appearance="Transparent"
+                               Padding="6,2" FontSize="11.5" Margin="0,0,0,6" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                </WrapPanel>
             </StackPanel>
         </Grid>
 
@@ -282,10 +340,41 @@
 
             <ItemsControl ItemsSource="{Binding GamesView}" Template="{StaticResource VirtualScrollTemplate}"
                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                          VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="1,1" VirtualizingPanel.CacheLengthUnit="Page">
+                          VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="1,1" VirtualizingPanel.CacheLengthUnit="Page"
+                          VirtualizingPanel.IsVirtualizingWhenGrouping="True">
                 <ItemsControl.Visibility>
                     <Binding Path="IsListView" Converter="{StaticResource NullToVisibilityConverter}" />
                 </ItemsControl.Visibility>
+                <!-- "Duruma göre grupla" açıkken grup başlığı: durum noktası, durum adı, (filtrelenmiş) oyun sayısı -->
+                <ItemsControl.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,10,12,4" Padding="10,0" Height="28" CornerRadius="4"
+                                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border x:Name="GroupDot" Width="7" Height="7" CornerRadius="1.5" Margin="0,1,8,0"
+                                                VerticalAlignment="Center" Background="#F2B45A" />
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding ItemCount}" FontSize="11.5" Opacity="0.6" Margin="8,0,0,0"
+                                                   FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Items[0].Status}" Value="{x:Static core:GameStatus.Playing}">
+                                        <Setter TargetName="GroupDot" Property="Background" Value="#60A5FA" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Items[0].Status}" Value="{x:Static core:GameStatus.Finished}">
+                                        <Setter TargetName="GroupDot" Property="Background" Value="#34D399" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Items[0].Status}" Value="{x:Static core:GameStatus.Dropped}">
+                                        <Setter TargetName="GroupDot" Property="Background" Value="#94A3B8" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ItemsControl.GroupStyle>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <VirtualizingStackPanel />
@@ -293,22 +382,30 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:LibraryGameViewModel}">
-                            <Border Margin="0,0,16,3" MinHeight="46" Padding="6,4"
+                            <!-- Liste satırı: hafif yuvarlatılmış (4 px), çerçevesiz; seçili satır vurgu rengiyle dolar. İkinci satırda durum
+                                 noktası + durum + son oynama, sağda kısa süre. İkincil metinler renk yerine saydamlıkla soluklaşır ki seçili
+                                 satırda vurgu üstü metin rengini miras alsın. -->
+                            <Border Margin="0,0,12,2" MinHeight="54" Padding="8,6" CornerRadius="4" BorderThickness="1"
                                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     AllowDrop="True" PreviewMouseLeftButtonDown="OnItemMouseDown" MouseMove="OnItemMouseMove"
                                     DragEnter="OnItemDragOver" DragOver="OnItemDragOver" DragLeave="OnItemDragLeave" Drop="OnItemDrop"
                                     MouseLeftButtonUp="OnCardClick" Cursor="Hand"
                                     ContextMenu="{StaticResource GameContextMenu}">
                                 <Border.Style>
-                                    <Style TargetType="Border" BasedOn="{StaticResource GameCardStyle}">
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                                         <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                            </Trigger>
                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
-                                                <Setter Property="BorderThickness" Value="2" />
+                                                <Setter Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
                                                 <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorSecondaryBrush}" />
-                                                <Setter Property="BorderThickness" Value="2" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -317,12 +414,22 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Grid x:Name="ListCoverGrid" Grid.Column="0" Width="30" Margin="0,0,12,0">
-                                        <Border CornerRadius="4" ClipToBounds="True"
+                                    <Grid x:Name="ListCoverGrid" Grid.Column="0" Width="30" Height="42" Margin="0,0,12,0">
+                                        <Border CornerRadius="3" ClipToBounds="True"
                                                 Background="{DynamicResource ControlFillColorSecondaryBrush}">
-                                            <Image ctrl:AsyncImage.DecodeWidth="80" ctrl:AsyncImage.Source="{Binding CoverImagePath}" ctrl:AsyncImage.Stamp="{Binding CoverStamp}"
-                                                   Stretch="UniformToFill" />
+                                            <Grid>
+                                                <Grid.OpacityMask>
+                                                    <VisualBrush>
+                                                        <VisualBrush.Visual>
+                                                            <Border Width="30" Height="42" CornerRadius="3" Background="White" />
+                                                        </VisualBrush.Visual>
+                                                    </VisualBrush>
+                                                </Grid.OpacityMask>
+                                                <Image ctrl:AsyncImage.DecodeWidth="80" ctrl:AsyncImage.Source="{Binding CoverImagePath}" ctrl:AsyncImage.Stamp="{Binding CoverStamp}"
+                                                       Stretch="UniformToFill" />
+                                            </Grid>
                                         </Border>
                                         <Button x:Name="ListPlayButton" Style="{StaticResource PlayOverlayButtonStyle}"
                                                 Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -335,13 +442,37 @@
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding DisplayName}" Style="{StaticResource GameNameListStyle}"
                                                    ToolTip="{Binding DisplayName}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0" Opacity="0.72">
+                                            <Border x:Name="StatusDot" Width="7" Height="7" CornerRadius="1.5" Margin="0,1,6,0"
+                                                    VerticalAlignment="Center" Background="#F2B45A" />
+                                            <TextBlock Text="{Binding StatusText}" FontSize="11.5" VerticalAlignment="Center" />
+                                            <TextBlock FontSize="11.5" VerticalAlignment="Center" ToolTip="{Binding LastPlayedTooltip}">
+                                                <TextBlock.Visibility>
+                                                    <Binding Path="ListLastPlayedText" Converter="{StaticResource NullToVisibilityConverter}" />
+                                                </TextBlock.Visibility>
+                                                <Run Text=" · " /><Run Text="{Binding ListLastPlayedText, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
                                     </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding ShortPlaytimeText}" ToolTip="{Binding PlaytimeText}"
+                                               FontFamily="Cascadia Mono, Consolas" FontSize="12" Opacity="0.8"
+                                               VerticalAlignment="Center" Margin="12,0,4,0" />
                                 </Grid>
                             </Border>
                             <DataTemplate.Triggers>
                                 <Trigger SourceName="ListCoverGrid" Property="IsMouseOver" Value="True">
                                     <Setter TargetName="ListPlayButton" Property="Opacity" Value="1" />
                                 </Trigger>
+                                <!-- durum noktasının rengi (Listede: varsayılan amber) -->
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:GameStatus.Playing}">
+                                    <Setter TargetName="StatusDot" Property="Background" Value="#60A5FA" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:GameStatus.Finished}">
+                                    <Setter TargetName="StatusDot" Property="Background" Value="#34D399" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:GameStatus.Dropped}">
+                                    <Setter TargetName="StatusDot" Property="Background" Value="#94A3B8" />
+                                </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -93,8 +93,25 @@ public static class AsyncImage
             element.ClearValue(target); // never leave the previous game's picture showing while the new one loads
         }
 
-        var folder = GetCacheOnDisk(element) ? AppPaths.AchievementIconsFolder : null;
-        _ = LoadAsync(element, target, source, width, folder, version, cached);
+        // Yükleme bir adım ertelenir: şablonda Source bağlaması CacheOnDisk'ten önce gelebiliyor; hemen başlasaydı istek
+        // diske kaydetmeden başlar, ardından gelen CacheOnDisk aynı (diske yazmayan) isteğe bağlanırdı ve simgeler hiç
+        // diske kaydedilmezdi. Ertelenince öğenin bütün ayarları yerleşmiş olur; bu arada daha yeni bir istek geldiyse atlanır.
+        var dispatcher = element is DispatcherObject owner ? owner.Dispatcher : Application.Current?.Dispatcher;
+        if (dispatcher is null)
+        {
+            return;
+        }
+
+        dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            if ((int)element.GetValue(VersionProperty) != version)
+            {
+                return;
+            }
+
+            var folder = GetCacheOnDisk(element) ? AppPaths.AchievementIconsFolder : null;
+            _ = LoadAsync(element, target, source, GetDecodeWidth(element), folder, version, cached);
+        });
     }
 
     private static async Task LoadAsync(

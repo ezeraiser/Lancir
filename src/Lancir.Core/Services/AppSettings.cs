@@ -1,4 +1,4 @@
-namespace Lancir.Core.Services;
+﻿namespace Lancir.Core.Services;
 
 public sealed class AppSettings
 {
@@ -189,8 +189,135 @@ public sealed class AppSettings
     /// <summary>The order of the libraries in the left strip (keys such as "all", "favorites", "status:Playing", "custom:id"); the user drags them around.</summary>
     public List<string> LibraryOrder { get; set; } = [];
 
+    /// <summary>Kütüphane sayfasındaki filtre çiplerinin son hali; uygulama kapatılıp açıldığında aynı filtreler seçili gelir.</summary>
+    public LibraryFilterSetting LibraryFilters { get; set; } = new();
+
+    /// <summary>Liste görünümünde oyunların duruma göre gruplanması (Oynuyorum, Bitirdim, Bıraktım, Listede başlıkları altında).</summary>
+    public bool LibraryGroupByStatus { get; set; }
+
+    /// <summary>Detay panelinde gizlenen sekmeler (achievements, gallery, optiscaler, settings). Genel sekmesi gizlenemez.</summary>
+    public List<string> HiddenDetailTabs { get; set; } = [];
+
+    /// <summary>Detay panelinin başlığında oyunun klibi arka planda döner (açıklamada klip varsa).</summary>
+    public bool AnimatedPanelHeader { get; set; } = true;
+
+    /// <summary>Steam dışı oyunlarda yerel başarım dosyaları okunur (oyun klasöründeki Steam API katmanının yazdıkları).</summary>
+    public bool ReadLocalAchievements { get; set; } = true;
+
+    /// <summary>Okunmaması istenen yerel başarım kaynaklarının adları (ör. "CODEX"); boşsa hepsi okunur.</summary>
+    public List<string> DisabledAchievementSources { get; set; } = [];
+
+    /// <summary>Kullanıcının eklediği özel başarım klasörleri (içinde appid\achievements.json ya da achievements.ini).</summary>
+    public List<string> AchievementCustomFolders { get; set; } = [];
+
+    /// <summary>Oyun oynarken yeni açılan başarım için ekranın köşesinde bildirim gösterilir.</summary>
+    public bool AchievementNotifications { get; set; } = true;
+
+    /// <summary>Başarım bildiriminin köşesi: BottomRight, BottomLeft, TopRight, TopLeft.</summary>
+    public string AchievementToastPosition { get; set; } = "BottomRight";
+
+    /// <summary>Bildirimin ekranda kalma süresi (saniye, 2-30).</summary>
+    public int AchievementToastSeconds { get; set; } = 6;
+
+    /// <summary>Bildirim gelince kısa bir ses çalınır.</summary>
+    public bool AchievementToastSound { get; set; } = true;
+
+    /// <summary>Nadir başarımlar (oyuncuların %10'undan azının açtığı) altın kenarlıkla gösterilir.</summary>
+    public bool AchievementRareHighlight { get; set; } = true;
+
+    /// <summary>Bildirim stili: Lancir, SteamModern, SteamOriginal, Epic, PlayStation, Xbox, Glass, Arcade, Slim.</summary>
+    public string AchievementToastStyle { get; set; } = "Lancir";
+
+    /// <summary>Bildirim ölçeği (yüzde, 50-200); boyut ve yazılar birlikte büyür/küçülür.</summary>
+    public int AchievementToastScale { get; set; } = 100;
+
+    /// <summary>Bildirim sesinin seviyesi (yüzde, 0-100); yalnızca ses dosyalarına uygulanır, Windows sesi sistem seviyesindedir.</summary>
+    public int AchievementToastVolume { get; set; } = 100;
+
+    /// <summary>Oyun bazında bildirim konumu, ölçeği, sesi ve ilerleme susturma: Steam App ID → ayar.</summary>
+    public Dictionary<int, GameToastOptions> AchievementToastByGame { get; set; } = [];
+
+    /// <summary>Oyun bazında bildirim stili: Steam App ID → stil kimliği. Kaydı olmayan oyun genel stili kullanır.</summary>
+    public Dictionary<int, string> AchievementToastStyleByGame { get; set; } = [];
+
+    /// <summary>Bildirim kartının genişliği (piksel, 260-520).</summary>
+    public int AchievementToastWidth { get; set; } = 340;
+
+    /// <summary>Bildirim arka plan rengi (#RRGGBB); yazı rengi buna göre açık ya da koyu seçilir.</summary>
+    public string AchievementToastBackground { get; set; } = "#181A1F";
+
+    /// <summary>Bildirim arka planının saydamlığı (yüzde, 40-100).</summary>
+    public int AchievementToastOpacity { get; set; } = 95;
+
+    /// <summary>Bildirim yazı tipi; boşsa uygulamanın yazı tipi.</summary>
+    public string AchievementToastFont { get; set; } = "";
+
+    /// <summary>Bildirim sesi olarak çalınacak .wav dosyası; boşsa Windows'un sistem sesi.</summary>
+    public string AchievementToastSoundFile { get; set; } = "";
+
+    /// <summary>Ctrl+Shift+H ile oyun içi başarım listesi paneli açılır/kapanır (oyun öndeyken de).</summary>
+    public bool AchievementRecentHotkey { get; set; } = true;
+
+    /// <summary>Oyun içi başarım listesinin yoğunluğu: Normal ya da Compact (küçük simge, açıklamasız).</summary>
+    public string AchievementPanelDensity { get; set; } = "Normal";
+
+    /// <summary>Oyun içi başarım listesinin yakınlaştırması (yüzde, 80-125).</summary>
+    public int AchievementPanelZoom { get; set; } = 100;
+
+    /// <summary>Oyun içi başarım listesinin saydamlığı (yüzde, 20-100).</summary>
+    public int AchievementPanelOpacity { get; set; } = 100;
+
+    /// <summary>Oyun içi listede sabitlenen başarımlar ("appid:apiadı"); sabitlenenler listenin başında görünür.</summary>
+    public List<string> AchievementPinned { get; set; } = [];
+
+    /// <summary>Sayaçlı başarımlarda (3/30) ilerleme bildirimi gösterilir.</summary>
+    public bool AchievementProgressNotifications { get; set; } = true;
+
+    /// <summary>İlerleme bildirimi her yüzde kaçta bir gösterilir (10, 25 ya da 50).</summary>
+    public int AchievementProgressStep { get; set; } = 10;
+
+    /// <summary>Başarım açıldığında oyunun bulunduğu ekranın görüntüsü Resimler\Lancir altına kaydedilir.</summary>
+    public bool AchievementScreenshot { get; set; }
+
+    /// <summary>Nadir başarımda çalınacak ses dosyası (.wav, .mp3, .ogg, .flac, .m4a, .aac); boşsa normal ses.</summary>
+    public string AchievementRareSoundFile { get; set; } = "";
+
+    /// <summary>Oyunun tüm başarımları tamamlanınca çalınacak ses dosyası; boşsa nadir/normal ses.</summary>
+    public string AchievementCompleteSoundFile { get; set; } = ""; 
+
     /// <summary>Libraries the user made (a named list of games), in the order they appear in the left strip.</summary>
     public List<CustomLibrarySetting> CustomLibraries { get; set; } = [];
+
+    // ---- performance monitoring settings ----
+
+    /// <summary>Whether performance monitoring (CPU, RAM, GPU, temperature, FPS) is enabled while a game is running.</summary>
+    public bool PerformanceMonitoringEnabled { get; set; } = true;
+
+    /// <summary>Whether to show the performance overlay in the corner of the screen while a game is running.</summary>
+    public bool PerformanceOverlayEnabled { get; set; } = false;
+
+    /// <summary>Overlay position: TopLeft, TopRight, BottomLeft, BottomRight.</summary>
+    public string PerformanceOverlayPosition { get; set; } = "TopLeft";
+
+    /// <summary>Overlay opacity (0.40 - 1.0).</summary>
+    public double PerformanceOverlayOpacity { get; set; } = 0.80;
+
+    /// <summary>Overlay scale factor (0.75, 1.0, 1.25).</summary>
+    public double PerformanceOverlayScale { get; set; } = 1.0;
+}
+
+/// <summary>Kütüphane sayfasındaki filtre çiplerinin açık/kapalı durumu.</summary>
+public sealed class LibraryFilterSetting
+{
+    public bool Playing { get; set; }
+
+    public bool Finished { get; set; }
+
+    public bool Dropped { get; set; }
+
+    public bool Backlog { get; set; }
+
+    public bool Favorites { get; set; }
 }
 
 /// <summary>A library made by the user: a name and the games in it.</summary>

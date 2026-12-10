@@ -1,7 +1,8 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using Lancir.App.Services;
 using Lancir.App.ViewModels;
+using Lancir.App.Views;
 using Lancir.Core.Data;
 using Lancir.Core.GridImages;
 using Lancir.Core.Services;
@@ -134,6 +135,8 @@ public partial class App : Application
 
         var playtimeTracker = Services.GetRequiredService<PlaytimeTracker>();
         playtimeTracker.Start();
+        Services.GetRequiredService<AchievementWatcher>().Start(); // Steam dışı oyunlarda canlı başarım bildirimi
+        Services.GetRequiredService<RecentAchievementsHotkey>().Start(); // Ctrl+Shift+H: son açılan başarımlar
         _ = new BackgroundMode(mainWindow, Services.GetRequiredService<SettingsService>(), playtimeTracker); // sleep mode: see its summary
         _ = Task.Run(() => ImageLoader.PruneThumbnails()); // keeps the thumbnail folder under its size limit
 
@@ -181,6 +184,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         WindowBehavior.Current?.Dispose();
+        Services?.GetService<AchievementWatcher>()?.Dispose();
+        Services?.GetService<RecentAchievementsHotkey>()?.Dispose();
         ClipStream.ShutDown();
         VideoStream.ShutDown();
         _showWindowSignal?.Dispose();
@@ -243,5 +248,13 @@ public partial class App : Application
         services.AddSingleton<DebugConsoleViewModel>();
 
         services.AddSingleton<MainWindow>();
+
+        // Performans Overlay modülü (oyun detay panelinden bağımsız)
+        services.AddSingleton<PerformanceMonitor>();
+        services.AddSingleton<GamePerformanceService>();
+        services.AddSingleton<AchievementWatcher>();
+        services.AddSingleton<RecentAchievementsHotkey>();
+        services.AddSingleton<PerformanceOverlayViewModel>();
+        services.AddTransient<PerformanceOverlayWindow>();
     }
 }

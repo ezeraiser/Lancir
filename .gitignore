@@ -15,3 +15,5 @@ games/
 settings.json
 *.pfx
 .env
+
+debug.log

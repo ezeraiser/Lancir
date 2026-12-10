@@ -1,0 +1,59 @@
+<Window x:Class="Lancir.App.Views.PerformanceOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:Lancir.App.ViewModels"
+        xmlns:conv="clr-namespace:Lancir.App.Converters"
+        mc:Ignorable="d"
+        Title="Lancir Performans Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        WindowStartupLocation="Manual"
+        IsHitTestVisible="False"
+        SizeToContent="WidthAndHeight"
+        d:DataContext="{d:DesignInstance vm:PerformanceOverlayViewModel}">
+
+    <Window.Resources>
+        <conv:BytesToGbConverter x:Key="BytesToGbConverter" />
+    </Window.Resources>
+
+    <Grid Margin="8">
+        <Border Background="#141414" CornerRadius="6" Padding="8" Opacity="{Binding Opacity, Mode=OneWay}">
+            <StackPanel Orientation="Vertical">
+
+                <!-- Satır 1: CPU + CPU Sıcaklık + RAM (Mavi) -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <TextBlock Text="CPU" Foreground="#60a5fa" FontSize="11" FontWeight="Bold" Width="32" />
+                    <TextBlock Text="{Binding Latest.CpuPercent, TargetNullValue=0, StringFormat={}{0:F0}%}" Foreground="#60a5fa"
+                               FontSize="12" FontWeight="Bold" FontFamily="Consolas" Width="45" />
+                    <TextBlock Text="{Binding Latest.CpuTemperatureCelsius, TargetNullValue=0, StringFormat={}{0:F0}°C}"
+                               Foreground="#94a3b8" FontSize="10" Width="45" />
+                    <TextBlock Text="RAM" Foreground="#60a5fa" FontSize="11" FontWeight="Bold" Width="30" />
+                    <TextBlock Text="{Binding Latest.RamBytes, Converter={StaticResource BytesToGbConverter}}"
+                               Foreground="#60a5fa" FontSize="12" FontWeight="Bold" FontFamily="Consolas" Width="55" />
+                </StackPanel>
+
+                <!-- Satır 2: GPU + GPU Sıcaklık (Yeşil) -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <TextBlock Text="GPU" Foreground="#34d399" FontSize="11" FontWeight="Bold" Width="32" />
+                    <TextBlock Text="{Binding Latest.GpuPercent, StringFormat={}{0:F0}%}" Foreground="#34d399"
+                               FontSize="12" FontWeight="Bold" FontFamily="Consolas" Width="45" />
+                    <TextBlock Text="{Binding Latest.GpuTemperatureCelsius, StringFormat={}{0:F0}°C}"
+                               Foreground="#94a3b8" FontSize="10" Width="45" />
+                </StackPanel>
+
+                <!-- Satır 3: FPS (Beyaz) -->
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="FPS" Foreground="#ffffff" FontSize="11" FontWeight="Bold" Width="32" />
+                    <TextBlock Text="{Binding Latest.FramesPerSecond, StringFormat={}{0:F0}}"
+                               Foreground="#ffffff" FontSize="12" FontWeight="Bold" FontFamily="Consolas" Width="45" />
+                </StackPanel>
+
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

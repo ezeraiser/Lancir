@@ -20,6 +20,10 @@
     <EnableDefaultAssets>false</EnableDefaultAssets>
     <!-- no .pdb files next to the exe in Release builds -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <Version>1.2.5.12</Version>
+    <AssemblyVersion>1.2.5.12</AssemblyVersion>
+    <FileVersion>1.2.5.12</FileVersion>
+    <InformationalVersion>1.2.5.12</InformationalVersion>
   </PropertyGroup>
 
   <!-- The license notices travel with the app (the LGPL libvlc notice must accompany the binaries). -->
@@ -42,7 +46,6 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.13" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
-    <PackageReference Include="System.Drawing.Common" Version="10.0.13" />
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>
 
@@ -93,3 +96,4 @@
   </Target>
 
 </Project>
+

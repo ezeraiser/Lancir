@@ -11,6 +11,9 @@ public sealed class SettingsService
 
     private AppSettings? _cached;
 
+    /// <summary>Fired when settings are saved to disk, so other parts of the app can react at once.</summary>
+    public event Action? SettingsChanged;
+
     public AppSettings Load()
     {
         if (_cached is not null)
@@ -50,5 +53,6 @@ public sealed class SettingsService
         var json = JsonSerializer.Serialize(settings, JsonOptions);
         File.WriteAllText(AppPaths.SettingsPath, json);
         _cached = settings;
+        SettingsChanged?.Invoke();
     }
 }

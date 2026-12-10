@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Lancir.App.Services;
@@ -206,21 +206,6 @@ public partial class MainWindow : FluentWindow
         if (sender is FrameworkElement { DataContext: LibraryScopeItem item })
         {
             ((MainViewModel)DataContext).LibraryViewModel.DeleteCustomLibrary(item);
-        }
-    }
-
-    private void OnCloseDetailsClick(object sender, RoutedEventArgs e)
-    {
-        ((MainViewModel)DataContext).LibraryViewModel.CloseDetails();
-    }
-
-    /// <summary>WPF doesn't clip a Border's children to its rounded corners, so the header image
-    /// would poke out; clip the whole panel to a rounded rectangle instead.</summary>
-    private void OnDetailsPaneSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (sender is Border border)
-        {
-            border.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 12, 12);
         }
     }
 }

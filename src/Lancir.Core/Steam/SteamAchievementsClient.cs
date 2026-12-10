@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text.Json;
 
@@ -14,7 +14,10 @@ public sealed record SteamAchievement(
     bool Hidden,
     bool Achieved,
     DateTime? UnlockedUtc,
-    double? GlobalPercent);
+    double? GlobalPercent,
+    double? Progress = null,
+    double? MaxProgress = null,
+    bool IsManual = false);
 
 public enum AchievementsStatus
 {
@@ -48,6 +51,9 @@ public sealed record AchievementsView(
     bool FromCache)
 {
     public static AchievementsView Empty(AchievementsStatus status) => new(status, [], null, false);
+
+    /// <summary>Listenin ait olduğu Steam App ID'si (oyunun kendi kimliği ya da oyun klasöründen bulunan); 0 bilinmiyor.</summary>
+    public int AppId { get; init; }
 }
 
 public interface ISteamAchievementsClient
@@ -55,6 +61,9 @@ public interface ISteamAchievementsClient
     /// <summary>Fetches a player's achievements for one game, with texts, icons and global rarity.</summary>
     Task<AchievementsView> GetAchievementsAsync(
         string apiKey, string steamId, int appId, string language, CancellationToken cancellationToken = default);
+
+    /// <summary>Anahtarsız ve hesapsız: oyunun herkese açık başarım listesi (hepsi kilitli) ve küresel oranları.</summary>
+    Task<AchievementsView> GetPublicAchievementsAsync(int appId, string language, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -131,6 +140,124 @@ public sealed class SteamAchievementsClient : ISteamAchievementsClient
         {
             return AchievementsView.Empty(AchievementsStatus.Failed);
         }
+    }
+
+    /// <summary>Gizli başarımların boş açıklamalarını herkese açık listedeki gerçek metinle doldurur.</summary>
+    public static IReadOnlyList<SteamAchievement> FillHiddenDescriptions(
+        IReadOnlyList<SteamAchievement> items, IReadOnlyList<SteamAchievement> open)
+    {
+        var texts = open.Where(a => !string.IsNullOrWhiteSpace(a.Description))
+            .GroupBy(a => a.ApiName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Description, StringComparer.OrdinalIgnoreCase);
+        return items.Select(a => string.IsNullOrWhiteSpace(a.Description) && texts.TryGetValue(a.ApiName, out var d)
+            ? a with { Description = d } : a).ToList();
+    }
+
+    /// <summary>
+    /// Anahtarsız liste: önce Steam'in resmi listesi (IPlayerService); boş ya da başarısızsa Steam Community'nin başarım sayfası,
+    /// o da olmazsa SteamHunters. Oranı eksik kalanlar SteamHunters'tan tamamlanır.
+    /// </summary>
+    public async Task<AchievementsView> GetPublicAchievementsAsync(int appId, string language, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var lang = Uri.EscapeDataString(language);
+            var listTask = FetchOrNullAsync($"{ApiBase}IPlayerService/GetGameAchievements/v1/?appid={appId}&language={lang}", cancellationToken);
+            var percentTask = FetchOrNullAsync(
+                $"{ApiBase}ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={appId}&format=json", cancellationToken);
+            await Task.WhenAll(listTask, percentTask);
+
+            var percentages = await percentTask is { } percentJson
+                ? ParseGlobalPercentages(percentJson)
+                : new Dictionary<string, double>();
+            var listJson = await listTask;
+            IReadOnlyList<SteamAchievement> items = listJson is not null
+                ? ParsePublicAchievements(listJson, appId, percentages)
+                : [];
+            var reached = listJson is not null; // hiç yanıt gelmediyse (internet yok) "başarım yok" değil "başarısız" denir
+
+            string? hunters = null;
+            if (items.Count == 0)
+            {
+                // Yedek 1: Community sayfası (yerelleştirilmiş ad, simge, gizli bilgisi).
+                if (await FetchOrNullAsync(SteamSchemaFallback.CommunityUrl(appId, language), cancellationToken) is { } html)
+                {
+                    reached = true;
+                    items = SteamSchemaFallback.ParseCommunityPage(html, appId);
+                }
+
+                // Yedek 2: SteamHunters (İngilizce metin, simge yok).
+                if (items.Count == 0 && await FetchOrNullAsync(SteamSchemaFallback.SteamHuntersUrl(appId), cancellationToken) is { } json)
+                {
+                    reached = true;
+                    hunters = json;
+                    items = SteamSchemaFallback.ParseSteamHunters(json);
+                }
+            }
+
+            if (items.Count > 0 && items.All(a => a.GlobalPercent is null))
+            {
+                hunters ??= await FetchOrNullAsync(SteamSchemaFallback.SteamHuntersUrl(appId), cancellationToken);
+                if (hunters is not null)
+                {
+                    items = SteamSchemaFallback.FillPercentages(items, SteamSchemaFallback.ParseSteamHunters(hunters));
+                }
+            }
+
+            return items.Count == 0
+                ? AchievementsView.Empty(reached ? AchievementsStatus.NoAchievements : AchievementsStatus.Failed)
+                : new AchievementsView(AchievementsStatus.Ok, items, DateTime.UtcNow, false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return AchievementsView.Empty(AchievementsStatus.Failed);
+        }
+    }
+
+    /// <summary>IPlayerService/GetGameAchievements yanıtı: internal_name, localized_name, localized_desc, icon, icon_gray, hidden.</summary>
+    public static IReadOnlyList<SteamAchievement> ParsePublicAchievements(
+        string json, int appId, IReadOnlyDictionary<string, double> percentages)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("response", out var response)
+            || !response.TryGetProperty("achievements", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        string? Icon(string? file) => string.IsNullOrWhiteSpace(file)
+            ? null
+            : file.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                ? file
+                : $"https://cdn.fastly.steamstatic.com/steamcommunity/public/images/apps/{appId}/{file}";
+
+        var items = new List<SteamAchievement>();
+        foreach (var a in list.EnumerateArray())
+        {
+            var api = GetString(a, "internal_name");
+            if (string.IsNullOrWhiteSpace(api))
+            {
+                continue;
+            }
+
+            double? percent = percentages.TryGetValue(api, out var p) ? p
+                : GetString(a, "player_percent_unlocked") is { } text && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var q) ? q
+                : null;
+            var hidden = a.TryGetProperty("hidden", out var h) && h.ValueKind == JsonValueKind.True;
+            var name = GetString(a, "localized_name");
+            items.Add(new SteamAchievement(
+                api,
+                string.IsNullOrWhiteSpace(name) ? api : name,
+                GetString(a, "localized_desc") ?? "",
+                Icon(GetString(a, "icon")),
+                Icon(GetString(a, "icon_gray")),
+                hidden,
+                false,
+                null,
+                percent));
+        }
+
+        return items.OrderByDescending(i => i.GlobalPercent ?? -1).ToList();
     }
 
     private async Task<string?> FetchOrNullAsync(string url, CancellationToken cancellationToken)

@@ -110,8 +110,8 @@ public sealed class PlaytimeTracker : IDisposable
     /// <summary>Raised after a game's persisted playtime changed: (gameId, total seconds).</summary>
     public event Action<int, long>? PlaytimeChanged;
 
-    /// <summary>Raised when a game's executable starts (true) or stops (false) running.</summary>
-    public event Action<int, bool>? RunningChanged;
+    /// <summary>Raised when a game's executable starts (true) or stops (false) running, with the process name.</summary>
+    public event Action<int, string, bool>? RunningChanged;
 
     /// <summary>Raised after a finished session has been saved.</summary>
     public event Action<SessionInfo>? SessionCompleted;
@@ -239,7 +239,7 @@ public sealed class PlaytimeTracker : IDisposable
         var now = DateTime.UtcNow;
         var flushes = new List<(int Id, long Seconds)>();
         var ended = new List<(int Id, Session Session)>();
-        var started = new List<int>();
+        var started = new List<(int Id, string ProcessName)>();
 
         foreach (var game in games)
         {
@@ -294,18 +294,18 @@ public sealed class PlaytimeTracker : IDisposable
                     Pending = credit,
                     TotalSeconds = credit,
                 };
-                started.Add(game.Id);
+                started.Add((game.Id, game.ExecutablePath ?? game.TrackedNames.FirstOrDefault() ?? ""));
             }
         }
 
-        foreach (var id in started)
+        foreach (var (id, processName) in started)
         {
             lock (_runningLock)
             {
                 _running.Add(id);
             }
 
-            RunningChanged?.Invoke(id, true);
+            RunningChanged?.Invoke(id, processName, true);
         }
 
         if (flushes.Count == 0 && ended.Count == 0)
@@ -351,7 +351,8 @@ public sealed class PlaytimeTracker : IDisposable
                 SessionCompleted?.Invoke(new SessionInfo(id, now, entity.PlayCount, session.TotalSeconds));
             }
 
-            RunningChanged?.Invoke(id, false);
+            var processName = entity?.ExecutablePath ?? "";
+            RunningChanged?.Invoke(id, processName, false);
         }
     }
 

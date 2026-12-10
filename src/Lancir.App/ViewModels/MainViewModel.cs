@@ -1,6 +1,7 @@
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lancir.App.Views;
 using Lancir.Core.Services;
 
 namespace Lancir.App.ViewModels;
@@ -14,6 +15,8 @@ public enum AppTab
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly SettingsService _settingsService;
+    private readonly PerformanceOverlayViewModel _overlayViewModel;
+    private readonly PerformanceOverlayWindow _overlayWindow;
 
     public MainViewModel(
         LibraryViewModel libraryViewModel,
@@ -21,9 +24,21 @@ public sealed partial class MainViewModel : ObservableObject
         SettingsViewModel settingsViewModel,
         DebugConsoleViewModel debugConsoleViewModel,
         SettingsService settingsService,
-        PlayHistoryService playHistoryService)
+        PlayHistoryService playHistoryService,
+        PerformanceOverlayViewModel overlayViewModel,
+        PerformanceOverlayWindow overlayWindow)
     {
         _settingsService = settingsService;
+        _overlayViewModel = overlayViewModel;
+        _overlayWindow = overlayWindow;
+
+        _overlayWindow.DataContext = _overlayViewModel;
+        ApplyOverlaySettings();
+        _settingsService.SettingsChanged += ApplyOverlaySettings;
+
+        // PerformanceOverlayViewModel artık PlaytimeTracker.RunningChanged event'ini dinleyerek
+        // doğru oyunu takip edecek. Overlay görünürlüğü PerformanceOverlayEnabled ayarına göre ayarlanır.
+        ApplyOverlaySettings();
         _isNavCollapsed = settingsService.Load().IsNavCollapsed;
 
         LibraryViewModel = libraryViewModel;
@@ -63,6 +78,32 @@ public sealed partial class MainViewModel : ObservableObject
             SelectedTab = AppTab.Library;
             await LibraryViewModel.LoadCommand.ExecuteAsync(null);
         };
+    }
+
+
+    /// <summary>Kaydedilmiş performans overlay ayarlarını overlay ViewModel ve Window'a yansıtır.</summary>
+    private void ApplyOverlaySettings()
+    {
+        var settings = _settingsService.Load();
+        _overlayViewModel.Opacity = settings.PerformanceOverlayOpacity;
+        _overlayViewModel.Scale = settings.PerformanceOverlayScale;
+        _overlayViewModel.Position = settings.PerformanceOverlayPosition;
+
+        // Overlay etkinse pencereyi göster, değilse gizle
+        if (settings.PerformanceOverlayEnabled)
+        {
+            if (!_overlayWindow.IsVisible)
+            {
+                _overlayWindow.Show();
+            }
+        }
+        else
+        {
+            if (_overlayWindow.IsVisible)
+            {
+                _overlayWindow.Hide();
+            }
+        }
     }
 
     public LibraryViewModel LibraryViewModel { get; }
@@ -218,3 +259,5 @@ public sealed partial class MainViewModel : ObservableObject
         await SettingsViewModel.LoadCommand.ExecuteAsync(null);
     }
 }
+
+

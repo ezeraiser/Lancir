@@ -1,7 +1,8 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lancir.App.Services;
+using Lancir.Core.Data;
 using Lancir.Core.Models;
 using Lancir.Core.Services;
 
@@ -61,6 +62,8 @@ public sealed partial class LibraryViewModel : ViewModelBase
         _matchPickerService = matchPickerService;
         _log = log;
 
+        // Görünüm (GamesView) bu olaya sonradan abone olur; sıra önbelleği ondan önce temizlensin ki gruplu sıralama güncel sırayı görsün.
+        Games.CollectionChanged += (_, _) => _gameOrder = null;
         Games.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasUnmatchedGames));
 
         // Covers, backgrounds and store pictures were replaced behind the view's back (restoring originals): show the new files.
@@ -77,7 +80,7 @@ public sealed partial class LibraryViewModel : ViewModelBase
                 }
             });
 
-        playtimeTracker.RunningChanged += (gameId, running) =>
+        playtimeTracker.RunningChanged += (gameId, _, running) =>
             System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
             {
                 var game = Games.FirstOrDefault(g => g.Id == gameId);
@@ -103,6 +106,96 @@ public sealed partial class LibraryViewModel : ViewModelBase
 
         // Games that are already running when Lancir starts.
         _playtimeTracker = playtimeTracker;
+
+        // Başka bir veritabanı bağlamı oyun yazdı: kendi kopyamızı yenile ki değişiklik hemen görünsün.
+        LibraryDbContext.GamesSaved += OnGamesSavedElsewhere;
+        _externalRefreshTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _externalRefreshTimer.Tick += async (_, _) =>
+        {
+            _externalRefreshTimer.Stop();
+            await RefreshChangedGamesAsync();
+        };
+    }
+
+    private readonly System.Windows.Threading.DispatcherTimer _externalRefreshTimer;
+    private readonly HashSet<int> _pendingExternalChanges = [];
+
+    /// <summary>Oynama istatistiğinden fazlası değişen oyunlar: detay paneli de yeniden kurulur.</summary>
+    private readonly HashSet<int> _pendingFullRefresh = [];
+
+    /// <summary>Raised (on the UI thread) after a game's data was reloaded because another part of the app changed it.</summary>
+    public event Action<LibraryGameViewModel>? GameRefreshed;
+
+    private void OnGamesSavedElsewhere(LibraryDbContext context, IReadOnlyCollection<int> ids, bool playStatsOnly)
+    {
+        if (_libraryService.OwnsContext(context))
+        {
+            return; // kendi kaydımız: arayüz zaten güncel
+        }
+
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            foreach (var id in ids)
+            {
+                _pendingExternalChanges.Add(id);
+                if (!playStatsOnly)
+                {
+                    _pendingFullRefresh.Add(id);
+                }
+            }
+
+            _externalRefreshTimer.Stop();
+            _externalRefreshTimer.Start(); // art arda gelen kayıtları tek yenilemede topla
+        });
+    }
+
+    private async Task RefreshChangedGamesAsync()
+    {
+        var ids = _pendingExternalChanges.ToList();
+        var full = _pendingFullRefresh.ToHashSet();
+        _pendingExternalChanges.Clear();
+        _pendingFullRefresh.Clear();
+        var needsFullReload = false;
+        foreach (var id in ids)
+        {
+            var vm = Games.FirstOrDefault(g => g.Id == id);
+            if (vm is null)
+            {
+                needsFullReload = true; // yeni eklenmiş bir oyun
+                continue;
+            }
+
+            try
+            {
+                var fresh = await _libraryService.RefreshGameAsync(id);
+                if (fresh is null)
+                {
+                    needsFullReload = true; // silinmiş
+                    continue;
+                }
+
+                vm.ReloadFromGame();
+                if (full.Contains(id))
+                {
+                    GameRefreshed?.Invoke(vm);
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Log($"Dış değişiklik yenileme: gameId={id} - {ex.Message}");
+                needsFullReload = true;
+            }
+        }
+
+        if (needsFullReload)
+        {
+            await LoadAsync();
+        }
+        else if (full.Count > 0)
+        {
+            ApplySort();
+            ApplyFilters();
+        }
     }
 
     public ObservableCollection<LibraryGameViewModel> Games { get; } = [];
@@ -224,8 +317,9 @@ public sealed partial class LibraryViewModel : ViewModelBase
             return;
         }
 
-        var replacement = new LibraryGameViewModel(updated);
-        Games[index] = replacement;
+        var replacement = new LibraryGameViewModel(updated, _libraryService);
+        Games.RemoveAt(index);
+        Games.Insert(index, replacement);
         if (old.IsSelected)
         {
             SelectGame(replacement);
@@ -243,6 +337,7 @@ public sealed partial class LibraryViewModel : ViewModelBase
         var settings = _settingsService.Load();
         settings.IsLibraryListView = value;
         _settingsService.Save(settings);
+        ApplyGrouping(); // gruplama yalnızca listede; ızgaraya geçince kalkar
     }
 
     /// <summary>Raised when the user asks to restore a view's default layout (true = list view).</summary>
@@ -285,7 +380,7 @@ public sealed partial class LibraryViewModel : ViewModelBase
             var previouslySelectedId = SelectedGame?.Id ?? _settingsService.Load().LastSelectedGameId;
             var games = await _libraryService.GetLibraryAsync();
             Games.Clear();
-            foreach (var game in Sort(games.Select(g => new LibraryGameViewModel(g))))
+            foreach (var game in Sort(games.Select(g => new LibraryGameViewModel(g, _libraryService))))
             {
                 Games.Add(game);
             }
@@ -468,26 +563,21 @@ public sealed partial class LibraryViewModel : ViewModelBase
     /// only place these fields can be edited — the library grid itself is read-only.
     /// </summary>
     [RelayCommand]
-    private async Task OpenDetailsAsync(LibraryGameViewModel? gameViewModel)
+    private Task OpenDetailsAsync(LibraryGameViewModel? gameViewModel)
     {
         if (gameViewModel is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var edited = await _matchPickerService.EditDetailsAsync(gameViewModel.Game);
-        if (!edited)
-        {
-            return;
-        }
-
-        var updatedGames = await _libraryService.GetLibraryAsync();
-        var updated = updatedGames.FirstOrDefault(g => g.Id == gameViewModel.Id);
-        if (updated is not null)
-        {
-            ReplaceGame(gameViewModel, updated);
-        }
+        // ayrı pencere yok: oyunu seçip detay panelinin "Oyun ayarları" sekmesini açar
+        SelectedGame = gameViewModel;
+        EditRequested?.Invoke(gameViewModel);
+        return Task.CompletedTask;
     }
+
+    /// <summary>Bir oyunun ayarlarının açılması istendi (detay paneli Oyun ayarları sekmesine geçer).</summary>
+    public event Action<LibraryGameViewModel>? EditRequested;
 
     /// <summary>
     /// Looks the game up using its current display name and fills in name/description/cover.
@@ -609,8 +699,8 @@ public sealed partial class LibraryViewModel : ViewModelBase
                 choices.UseNewReleaseDate,
                 CancellationToken.None);
 
-            var updatedGames = await _libraryService.GetLibraryAsync();
-            var updated = updatedGames.FirstOrDefault(g => g.Id == gameViewModel.Id);
+            // eşleştirme başka bir bağlamla yazmış olabilir: önbellekteki kopya yerine veritabanından oku
+            var updated = await _libraryService.RefreshGameAsync(gameViewModel.Id);
             if (updated is not null)
             {
                 ReplaceGame(gameViewModel, updated);
@@ -651,8 +741,8 @@ public sealed partial class LibraryViewModel : ViewModelBase
                 return;
             }
 
-            var updatedGames = await _libraryService.GetLibraryAsync();
-            var updated = updatedGames.FirstOrDefault(g => g.Id == gameViewModel.Id);
+            // eşleştirme başka bir bağlamla yazmış olabilir: önbellekteki kopya yerine veritabanından oku
+            var updated = await _libraryService.RefreshGameAsync(gameViewModel.Id);
             if (updated is not null)
             {
                 ReplaceGame(gameViewModel, updated);

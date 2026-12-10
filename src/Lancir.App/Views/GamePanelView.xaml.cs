@@ -1,4 +1,5 @@
-using System.Windows;
+﻿using System.Windows;
+using System.Windows.Media.Animation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -39,14 +40,31 @@ public partial class GamePanelView : UserControl
                 window.StateChanged += (_, _) => ScheduleClipUpdate();
             }
         };
-        Unloaded += (_, _) => Panel?.PlayClips([]);
+        Unloaded += (_, _) =>
+        {
+            Panel?.PlayClips([]);
+            Panel?.SetHeroPlaying(false);
+        };
         DataContextChanged += (_, e) =>
         {
             if (e.NewValue is GamePanelViewModel panel)
             {
                 panel.AboutBlocks.CollectionChanged += (_, _) => ScheduleClipUpdate();
+                panel.SpreadTurned += AnimateSpread;
+                panel.SpreadTurning += CaptureSpread;
                 panel.PropertyChanged += (_, args) =>
                 {
+                    if (args.PropertyName is nameof(GamePanelViewModel.HeroClip) or nameof(GamePanelViewModel.IsHeroPaused)
+                        or nameof(GamePanelViewModel.IsAnimatedHeaderEnabled))
+                    {
+                        ScheduleClipUpdate();
+                    }
+
+                    if (args.PropertyName == nameof(GamePanelViewModel.SettingsSubTab))
+                    {
+                        AnimateSubPage(panel.SettingsSubTab);
+                    }
+
                     if (args.PropertyName == nameof(GamePanelViewModel.IsViewerOpen) && panel.IsViewerOpen)
                     {
                         Dispatcher.BeginInvoke(() => Viewer.Focus(), System.Windows.Threading.DispatcherPriority.Input);
@@ -167,7 +185,9 @@ public partial class GamePanelView : UserControl
 
         var window = Window.GetWindow(this);
         var visible = new List<AboutClip>();
-        if (window is { IsActive: true, WindowState: not WindowState.Minimized } && IsVisible)
+        var inFront = window is { IsActive: true, WindowState: not WindowState.Minimized } && IsVisible;
+        Panel.SetHeroPlaying(inFront);
+        if (inFront)
         {
             var viewport = new Rect(0, 0, CardsScroll.ViewportWidth, CardsScroll.ViewportHeight);
             foreach (var tile in FindChildren<FrameworkElement>(CardsHost))
@@ -188,6 +208,251 @@ public partial class GamePanelView : UserControl
 
         Panel.PlayClips(visible.Take(MaxPlayingClips).ToList());
     }
+
+    // ---- Hakkında dergi yayılımı: ↑ ↓ / tekerlek yayılım çevirir, sonuncudan sonra panel kaymaya devam eder ----
+
+    private FrameworkElement? _spreadHost;
+
+    private void OnSpreadLoaded(object sender, RoutedEventArgs e)
+    {
+        _spreadHost = sender as FrameworkElement;
+        if (_autoTurn is null)
+        {
+            _autoTurn = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(AutoTurnSeconds) };
+            _autoTurn.Tick += OnAutoTurn;
+            _autoTurn.Start();
+        }
+    }
+
+    private const double AutoTurnSeconds = 9;
+    private System.Windows.Threading.DispatcherTimer? _autoTurn;
+
+    /// <summary>Hakkında yayılımı belli aralıklarla kendiliğinden sonraki sayfaya geçer; fare üzerindeyken
+    /// veya kart görünmüyorken bekler, sonuncudan başa döner. Elle geçiş sayacı sıfırlar.</summary>
+    private void OnAutoTurn(object? sender, EventArgs e)
+    {
+        if (DataContext is not GamePanelViewModel panel || _spreadHost is null || !_spreadHost.IsVisible
+            || _spreadHost.IsMouseOver || !panel.HasManySpreads || panel.CurrentSpread is null
+            || !IsLoaded || !Window.GetWindow(this)!.IsActive)
+        {
+            return;
+        }
+
+        if (!panel.TurnSpread(1))
+        {
+            panel.GoToSpreadCommand.Execute(panel.Spreads[0]);
+        }
+    }
+
+    private void RestartAutoTurn()
+    {
+        if (_autoTurn is not null)
+        {
+            _autoTurn.Stop();
+            _autoTurn.Start();
+        }
+    }
+
+    /// <summary>Oyun ayarları alt sekmesi değişince yeni sayfa hafifçe kayarak belirir.</summary>
+    private void AnimateSubPage(string? tab)
+    {
+        if (FindName("SubPage_" + tab) is not FrameworkElement page)
+        {
+            return;
+        }
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var (move, _) = FreshTransform(page);
+        page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
+        move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(22, 0, TimeSpan.FromMilliseconds(300)) { EasingFunction = ease });
+    }
+
+    private void OnSpreadSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        _spreadHost = sender as FrameworkElement;
+        Panel?.SetSpreadWidth(e.NewSize.Width);
+    }
+
+    private DateTime _lastWheelTurn;
+
+    private void OnSpreadWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (Panel is null)
+        {
+            return;
+        }
+
+        // hızlı tekerlek dönüşü birden çok yayılım atlamasın
+        if ((DateTime.UtcNow - _lastWheelTurn).TotalMilliseconds < 350)
+        {
+            e.Handled = Panel.HasManySpreads;
+            return;
+        }
+
+        if (Panel.TurnSpread(e.Delta < 0 ? 1 : -1))
+        {
+            _lastWheelTurn = DateTime.UtcNow;
+            e.Handled = true;
+        }
+    }
+
+    private void OnSpreadKeyDown(object sender, KeyEventArgs e)
+    {
+        var step = e.Key switch
+        {
+            Key.Down or Key.PageDown or Key.Right => 1,
+            Key.Up or Key.PageUp or Key.Left => -1,
+            _ => 0,
+        };
+        if (step != 0 && Panel?.TurnSpread(step) == true)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnSpreadMouseDown(object sender, MouseButtonEventArgs e) => (sender as IInputElement)?.Focus();
+
+    private void OnSpreadArrowClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && int.TryParse(tag, out var step))
+        {
+            Panel?.TurnSpread(step);
+            _spreadHost?.Focus();
+        }
+    }
+
+    /// <summary>Çevirmeden hemen önce eski yayılımın görüntüsü alınır; yeni içerik gelirken o çekilip kaybolur.</summary>
+    private void CaptureSpread(int direction)
+    {
+        if (direction == 0 || _spreadHost is null || FindChild<Grid>(_spreadHost, "SpreadContent") is not { ActualWidth: > 0, ActualHeight: > 0 } content
+            || FindChild<Image>(_spreadHost, "SpreadGhost") is not { } ghost)
+        {
+            return;
+        }
+
+        // hızlı art arda çevirmede yarım kalmış geçiş sabitlenir: görüntü saydam/kaymış sayfalarla alınmasın
+        foreach (var name in new[] { "PageLeft", "PageRight" })
+        {
+            if (FindChild<ItemsControl>(_spreadHost, name) is { } page)
+            {
+                page.BeginAnimation(OpacityProperty, null);
+                page.Opacity = 1;
+                page.RenderTransform = Transform.Identity;
+            }
+        }
+
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(content);
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                (int)Math.Ceiling(content.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(content.ActualHeight * dpi.DpiScaleY),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            bitmap.Render(content);
+            bitmap.Freeze();
+            ghost.Source = bitmap;
+            ghost.Width = content.ActualWidth;
+            ghost.Height = content.ActualHeight;
+            ghost.Visibility = Visibility.Visible;
+        }
+        catch (Exception)
+        {
+            ghost.Visibility = Visibility.Collapsed; // görüntü alınamazsa geçiş yalnızca yeni içerikle yapılır
+        }
+    }
+
+    /// <summary>
+    /// Dergi sayfası çevirir gibi: eski yayılım hafifçe küçülüp bulanıklaşarak çekilir; yeni yayılımın sayfaları
+    /// yön tarafından, sol sayfa önde sağ sayfa kısa bir gecikmeyle, yaylı bir yumuşamayla yerine oturur.
+    /// </summary>
+    private void AnimateSpread(int direction)
+    {
+        RestartAutoTurn();
+        ScheduleClipUpdate();
+        if (direction == 0 || _spreadHost is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var outEase = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+            // hedefi aşmayan yumuşama: sayfa kenarı kartın sınırında kesilmez
+            var inEase = new System.Windows.Media.Animation.QuinticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+
+            if (FindChild<Image>(_spreadHost, "SpreadGhost") is { Visibility: Visibility.Visible } ghost)
+            {
+                var gone = TimeSpan.FromMilliseconds(300);
+                var (ghostMove, ghostScale) = FreshTransform(ghost);
+                ghostMove.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(0, -direction * 70, gone) { EasingFunction = outEase });
+                ghostScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(1, 0.94, gone) { EasingFunction = outEase });
+                ghostScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(1, 0.94, gone) { EasingFunction = outEase });
+                var blur = new System.Windows.Media.Effects.BlurEffect { Radius = 0 };
+                ghost.Effect = blur;
+                blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(0, 10, gone));
+                var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, gone) { EasingFunction = outEase };
+                fade.Completed += (_, _) =>
+                {
+                    ghost.Visibility = Visibility.Collapsed;
+                    ghost.Source = null;
+                    ghost.Effect = null;
+                };
+                ghost.BeginAnimation(OpacityProperty, fade);
+            }
+
+            var delay = 90;
+            foreach (var name in new[] { "PageLeft", "PageRight" })
+            {
+                if (FindChild<ItemsControl>(_spreadHost, name) is not { } page)
+                {
+                    continue;
+                }
+
+                var (move, scale) = FreshTransform(page);
+                var begin = TimeSpan.FromMilliseconds(delay);
+                var duration = TimeSpan.FromMilliseconds(520);
+                // dönüşümün temel değeri son hâl; gecikme süresince sayfa saydam (opaklığın temel değeri 0) olduğundan görünmez
+                page.Opacity = 0;
+                move.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(direction * 60, 0, duration) { BeginTime = begin, EasingFunction = inEase });
+                scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(0.985, 1, duration) { BeginTime = begin, EasingFunction = inEase });
+                scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(0.985, 1, duration) { BeginTime = begin, EasingFunction = inEase });
+                var appear = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(360)) { BeginTime = begin };
+                page.BeginAnimation(OpacityProperty, appear);
+                delay += 80; // sağ sayfa sol sayfanın hemen ardından
+            }
+        }
+        catch (Exception)
+        {
+            // animasyon başarısız olursa içerik yine de görünür kalsın; uygulama asla bu yüzden kapanmamalı
+            foreach (var name in new[] { "PageLeft", "PageRight" })
+            {
+                if (FindChild<ItemsControl>(_spreadHost, name) is { } page)
+                {
+                    page.BeginAnimation(OpacityProperty, null);
+                    page.Opacity = 1;
+                }
+            }
+        }
+    }
+
+    /// <summary>Şablondaki dönüşümler dondurulmuş olabilir: her geçişte canlandırılabilir yenisi atanır.</summary>
+    private static (System.Windows.Media.TranslateTransform Move, System.Windows.Media.ScaleTransform Scale) FreshTransform(UIElement element)
+    {
+        var move = new System.Windows.Media.TranslateTransform();
+        var scale = new System.Windows.Media.ScaleTransform(1, 1);
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        element.RenderTransform = new System.Windows.Media.TransformGroup { Children = { scale, move } };
+        return (move, scale);
+    }
+
+    private static T? FindChild<T>(DependencyObject parent, string name) where T : FrameworkElement =>
+        FindChildren<T>(parent).FirstOrDefault(child => child.Name == name);
 
     private static IEnumerable<T> FindChildren<T>(DependencyObject parent) where T : DependencyObject
     {
@@ -215,6 +480,99 @@ public partial class GamePanelView : UserControl
             menu.PlacementTarget = button;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             menu.IsOpen = true;
+        }
+    }
+
+    // ---- sekmeleri göster / gizle: her sekme için işaretlenebilir öğe; Genel gizlenemez ----
+
+    private void OnTabsMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || Panel is not { } panel)
+        {
+            return;
+        }
+
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var tab in panel.Tabs)
+        {
+            var item = new MenuItem
+            {
+                Header = tab.Key == "optiscaler" ? $"{tab.Title}  ({Loc.T("yalnızca aktifken")})" : tab.Title,
+                IsCheckable = true,
+                IsChecked = tab.IsEnabled,
+                IsEnabled = tab.CanHide,
+                StaysOpenOnClick = true,
+            };
+            item.Click += (_, _) =>
+            {
+                tab.IsEnabled = item.IsChecked;
+                panel.SaveTabVisibility();
+            };
+            menu.Items.Add(item);
+        }
+
+        menu.Items.Add(new Separator());
+        var reset = new MenuItem { Header = Loc.T("Varsayılana dön") };
+        reset.Click += (_, _) => panel.ResetTabVisibility();
+        menu.Items.Add(reset);
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Kart menüsü: Genel sekmesindeki kartlar widget gibi eklenip çıkarılır (yalnızca bu oyunun düzeni değişir).</summary>
+    private void OnCardsMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || Panel is not { } panel)
+        {
+            return;
+        }
+
+        panel.SelectedTab = "general";
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        menu.Items.Add(new MenuItem { Header = Loc.T("Kartlar"), IsEnabled = false });
+        foreach (var card in panel.Cards)
+        {
+            var item = new MenuItem { Header = card.Title, IsCheckable = true, IsChecked = !card.IsHidden, StaysOpenOnClick = true };
+            item.Click += (_, _) =>
+            {
+                if (card.IsHidden == item.IsChecked)
+                {
+                    panel.ToggleCardHidden(card);
+                }
+            };
+            menu.Items.Add(item);
+        }
+
+        menu.Items.Add(new Separator());
+        var edit = new MenuItem { Header = panel.IsEditingLayout ? Loc.T("Düzenlemeyi bitir") : Loc.T("Kartları düzenle") };
+        edit.Click += (_, _) => panel.IsEditingLayout = !panel.IsEditingLayout;
+        menu.Items.Add(edit);
+        var reset = new MenuItem { Header = Loc.T("Varsayılan düzene dön") };
+        reset.Click += (_, _) => panel.ResetLayout();
+        menu.Items.Add(reset);
+        var all = new MenuItem { Header = Loc.T("Bu düzeni tüm oyunlara uygula") };
+        all.Click += (_, _) => panel.ApplyLayoutToAllGames();
+        menu.Items.Add(all);
+        menu.IsOpen = true;
+    }
+
+    // ---- başlıktaki durum seçici: düğme menüsü açar, seçilen durum oyuna yazılır ----
+
+    private void OnStatusClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.DataContext = Panel;
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void OnStatusOptionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: StatusOption option } && Panel is { } panel)
+        {
+            panel.Status = option.Value;
         }
     }
 

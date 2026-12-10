@@ -121,18 +121,103 @@ public sealed partial class LibraryViewModel
         }
     }
 
-    partial void OnFilterPlayingChanged(bool value) => ApplyFilters();
+    partial void OnFilterPlayingChanged(bool value) => OnFilterChanged();
 
-    partial void OnFilterFinishedChanged(bool value) => ApplyFilters();
+    partial void OnFilterFinishedChanged(bool value) => OnFilterChanged();
 
-    partial void OnFilterDroppedChanged(bool value) => ApplyFilters();
+    partial void OnFilterDroppedChanged(bool value) => OnFilterChanged();
 
-    partial void OnFilterBacklogChanged(bool value) => ApplyFilters();
+    partial void OnFilterBacklogChanged(bool value) => OnFilterChanged();
 
-    partial void OnFilterFavoritesChanged(bool value) => ApplyFilters();
+    partial void OnFilterFavoritesChanged(bool value) => OnFilterChanged();
+
+    /// <summary>Kayıtlı filtreler yüklenirken her çip için ayrı kayıt/yenileme yapılmasın diye.</summary>
+    private bool _loadingFilters;
 
     [RelayCommand]
-    private void ClearFilters() => FilterPlaying = FilterFinished = FilterDropped = FilterBacklog = FilterFavorites = false;
+    private void ClearFilters()
+    {
+        _loadingFilters = true;
+        try
+        {
+            FilterPlaying = FilterFinished = FilterDropped = FilterBacklog = FilterFavorites = false;
+        }
+        finally
+        {
+            _loadingFilters = false;
+        }
+
+        OnFilterChanged();
+    }
+
+    private void OnFilterChanged()
+    {
+        if (_loadingFilters)
+        {
+            return;
+        }
+
+        SaveFilters();
+        ApplyFilters();
+    }
+
+    /// <summary>Filtrelerin son halini ayarlara yazar (uygulama yeniden açıldığında aynı filtreler seçili gelir).</summary>
+    private void SaveFilters()
+    {
+        var settings = _settingsService.Load();
+        settings.LibraryFilters = new LibraryFilterSetting
+        {
+            Playing = FilterPlaying,
+            Finished = FilterFinished,
+            Dropped = FilterDropped,
+            Backlog = FilterBacklog,
+            Favorites = FilterFavorites,
+        };
+        _settingsService.Save(settings);
+    }
+
+    /// <summary>Kayıtlı filtreleri geri yükler; listeyi yenilemeyi çağıran yapar.</summary>
+    private void LoadFilters()
+    {
+        var saved = _settingsService.Load().LibraryFilters ?? new LibraryFilterSetting();
+        _loadingFilters = true;
+        try
+        {
+            FilterPlaying = saved.Playing;
+            FilterFinished = saved.Finished;
+            FilterDropped = saved.Dropped;
+            FilterBacklog = saved.Backlog;
+            FilterFavorites = saved.Favorites;
+            GroupByStatus = _settingsService.Load().LibraryGroupByStatus;
+        }
+        finally
+        {
+            _loadingFilters = false;
+        }
+
+        ApplyGrouping();
+    }
+
+    // ---- liste üstündeki arama kutusu (kaydedilmez) ve etkin filtre çipleri ----
+
+    [ObservableProperty]
+    private string _searchText = "";
+
+    partial void OnSearchTextChanged(string value) => ApplyFilters();
+
+    /// <summary>Etkin filtre çipindeki × : yalnızca o filtreyi kapatır.</summary>
+    [RelayCommand]
+    private void RemoveFilter(string? key)
+    {
+        switch (key)
+        {
+            case "Playing": FilterPlaying = false; break;
+            case "Finished": FilterFinished = false; break;
+            case "Dropped": FilterDropped = false; break;
+            case "Backlog": FilterBacklog = false; break;
+            case "Favorites": FilterFavorites = false; break;
+        }
+    }
 
     private void ApplyFilters()
     {
@@ -150,6 +235,12 @@ public sealed partial class LibraryViewModel
     /// </summary>
     private bool PassesFilters(LibraryGameViewModel game)
     {
+        if (!string.IsNullOrWhiteSpace(SearchText)
+            && game.DisplayName?.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase) != true)
+        {
+            return false;
+        }
+
         if (FilterFavorites && !game.IsFavorite)
         {
             return false;
@@ -177,6 +268,87 @@ public sealed partial class LibraryViewModel
     };
 
     private void UpdateHasVisibleGames() => HasVisibleGames = Games.Any(Shown);
+
+    // ---- liste görünümünde duruma göre gruplama ----
+
+    /// <summary>Oyun → <see cref="Games"/> içindeki sırası; Games değişince boşaltılır, gerektiğinde yeniden kurulur.</summary>
+    private Dictionary<LibraryGameViewModel, int>? _gameOrder;
+
+    [ObservableProperty]
+    private bool _groupByStatus;
+
+    partial void OnGroupByStatusChanged(bool value)
+    {
+        if (_loadingFilters)
+        {
+            return;
+        }
+
+        var settings = _settingsService.Load();
+        settings.LibraryGroupByStatus = value;
+        _settingsService.Save(settings);
+        ApplyGrouping();
+    }
+
+    /// <summary>
+    /// Liste görünümünde ve seçenek açıkken oyunları duruma göre gruplar (Oynuyorum, Bitirdim, Bıraktım, Listede); grubun içinde
+    /// <see cref="Games"/> sırası (seçili sıralama ya da elle sıralama) korunur. Izgarada gruplama yoktur.
+    /// </summary>
+    private void ApplyGrouping()
+    {
+        if (GamesView is not ListCollectionView view)
+        {
+            return;
+        }
+
+        var grouped = IsListView && GroupByStatus;
+        if (grouped == view.GroupDescriptions.Count > 0)
+        {
+            return;
+        }
+
+        using (view.DeferRefresh())
+        {
+            view.GroupDescriptions.Clear();
+            view.CustomSort = null;
+            if (grouped)
+            {
+                view.CustomSort = new StatusGroupComparer(this);
+                view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(LibraryGameViewModel.StatusText)));
+            }
+        }
+
+        UpdateHasVisibleGames();
+    }
+
+    private int OrderOf(LibraryGameViewModel game)
+    {
+        _gameOrder ??= Games.Select((g, i) => (g, i)).ToDictionary(x => x.g, x => x.i);
+        return _gameOrder.TryGetValue(game, out var index) ? index : int.MaxValue;
+    }
+
+    private static int StatusRank(GameStatus status) => status switch
+    {
+        GameStatus.Playing => 0,
+        GameStatus.Finished => 1,
+        GameStatus.Dropped => 2,
+        _ => 3,
+    };
+
+    /// <summary>Gruplu listede sıra: önce durum (filtre çipleriyle aynı sırada), sonra kütüphanedeki sıra.</summary>
+    private sealed class StatusGroupComparer(LibraryViewModel owner) : System.Collections.IComparer
+    {
+        public int Compare(object? x, object? y)
+        {
+            if (x is not LibraryGameViewModel a || y is not LibraryGameViewModel b)
+            {
+                return 0;
+            }
+
+            var byStatus = StatusRank(a.Status).CompareTo(StatusRank(b.Status));
+            return byStatus != 0 ? byStatus : owner.OrderOf(a).CompareTo(owner.OrderOf(b));
+        }
+    }
 
     // ---- the list of the strip ----
 
@@ -261,6 +433,7 @@ public sealed partial class LibraryViewModel
     {
         if (!_scopesBuilt)
         {
+            LoadFilters(); // RebuildScopes → SelectScope listeyi bu filtrelerle yeniler
             RebuildScopes();
         }
     }
