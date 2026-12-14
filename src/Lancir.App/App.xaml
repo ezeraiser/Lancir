@@ -1,4 +1,4 @@
-<Application x:Class="Lancir.App.App"
+﻿<Application x:Class="Lancir.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Lancir.App"
@@ -14,6 +14,7 @@
 
             <conv:EnumEqualsToVisibilityConverter x:Key="EnumEqualsToVisibilityConverter" />
             <conv:NullToVisibilityConverter x:Key="NullToVisibilityConverter" />
+            <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             <conv:AspectHeightConverter x:Key="AspectHeightConverter" />
             <conv:FilePathToImageConverter x:Key="FilePathToImageConverter" />
             <conv:UrlToImageConverter x:Key="UrlToImageConverter" />

@@ -55,6 +55,9 @@ public sealed class AppSettings
     /// <summary>Start Lancir with Windows (a per-user Run entry; the registry is the source of truth, this remembers the choice).</summary>
     public bool RunAtStartup { get; set; }
 
+    /// <summary>Açılışta GitHub'da yeni Lancir sürümü olup olmadığını denetle.</summary>
+    public bool CheckUpdatesOnStart { get; set; } = true;
+
     /// <summary>Start minimized (to the notification area when <see cref="MinimizeToTray"/> is on, else to the taskbar).</summary>
     public bool StartMinimized { get; set; }
 

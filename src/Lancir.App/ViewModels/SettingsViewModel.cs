@@ -25,8 +25,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public SettingsViewModel(
         SettingsService settingsService, ISteamLibraryClient steamLibraryClient, ImageOptimizer imageOptimizer,
         IServiceScopeFactory scopeFactory, ClipOptimizer clipOptimizer, OriginalsRestorer restorer, BackupViewModel backup,
-        MatchJobViewModel matchJob)
+        MatchJobViewModel matchJob, UpdateViewModel update)
     {
+        Update = update;
         Backup = backup;
         MatchJob = matchJob;
         _restorer = restorer;
@@ -75,6 +76,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
         LoadImageSettings(settings);
         LoadClipSettings(settings);
     }
+
+    public UpdateViewModel Update { get; }
 
     public IReadOnlyList<LanguageOption> LanguageOptions { get; }
 
