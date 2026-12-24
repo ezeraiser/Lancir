@@ -126,6 +126,7 @@ public partial class App : Application
 
         var mainWindow = Services.GetRequiredService<MainWindow>();
         MainWindow = mainWindow; // WPF ilk oluşturulan pencereyi (gizli performans göstergesi) ana pencere sayıyordu
+        ShutdownMode = ShutdownMode.OnMainWindowClose; // o gizli pencere hiç kapanmadığından X'ten sonra Lancir görünmeden çalışıp kalıyordu
         mainWindow.Show();
         mainWindow.ApplyStartState(); // "start minimized"
         if (restoreError is not null)
