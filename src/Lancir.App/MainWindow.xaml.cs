@@ -115,6 +115,15 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
+        // OptiScaler ayarlarında kaydedilmemiş değişiklik varsa sormadan kapanma (Windows kapanırken sorulmaz)
+        if (!WindowBehavior.IsExiting && ((MainViewModel)DataContext).UnsavedOptiScalerChanges is > 0 and var unsaved
+            && System.Windows.MessageBox.Show(this, Loc.F("OptiScaler ayarlarında kaydedilmemiş {0} değişiklik var. Kaydetmeden kapatılsın mı?", unsaved),
+                "Lancir", System.Windows.MessageBoxButton.YesNo, MessageBoxImage.Warning, System.Windows.MessageBoxResult.No) != System.Windows.MessageBoxResult.Yes)
+        {
+            e.Cancel = true;
+            return;
+        }
+
         // While maximized or minimized, RestoreBounds is the normal-state rectangle.
         var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         var settings = _settingsService.Load();

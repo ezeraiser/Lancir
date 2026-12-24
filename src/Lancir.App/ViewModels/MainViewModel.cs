@@ -10,6 +10,7 @@ public enum AppTab
 {
     Library,
     Settings,
+    OptiScaler,
 }
 
 public sealed partial class MainViewModel : ObservableObject
@@ -43,6 +44,12 @@ public sealed partial class MainViewModel : ObservableObject
 
         LibraryViewModel = libraryViewModel;
         GamePanelViewModel = new GamePanelViewModel(libraryViewModel, settingsService, playHistoryService);
+        OptiScalerViewModel = new OptiScalerViewModel(settingsService, () => libraryViewModel.Games.Select(g => g.Game).ToList());
+        GamePanelViewModel.OptiScalerPageRequested += status =>
+        {
+            SelectedTab = AppTab.OptiScaler;
+            OptiScalerViewModel.Open(status);
+        };
         ScanReviewViewModel = scanReviewViewModel;
         SettingsViewModel = settingsViewModel;
         DebugConsoleViewModel = debugConsoleViewModel;
@@ -110,6 +117,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     public GamePanelViewModel GamePanelViewModel { get; }
 
+    public OptiScalerViewModel OptiScalerViewModel { get; }
+
+    /// <summary>OptiScaler sayfasında ve oyun panelindeki sekmede kaydedilmemiş değişikliklerin toplamı.</summary>
+    public int UnsavedOptiScalerChanges => OptiScalerViewModel.UnsavedChanges + GamePanelViewModel.OptiScalerSettings.UnsavedChanges;
+
     public ScanReviewViewModel ScanReviewViewModel { get; }
 
     public SettingsViewModel SettingsViewModel { get; }
@@ -119,6 +131,14 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowDetailsPane))]
     private AppTab _selectedTab = AppTab.Library;
+
+    partial void OnSelectedTabChanged(AppTab oldValue, AppTab newValue)
+    {
+        if (oldValue == AppTab.OptiScaler)
+        {
+            _ = GamePanelViewModel.RefreshOptiScalerAsync(); // ayarlar orada değişmiş olabilir
+        }
+    }
 
     /// <summary>The game side panel only belongs to the library: Settings (with everything in it) use the whole width.</summary>
     public bool ShowDetailsPane => SelectedTab == AppTab.Library && LibraryViewModel.HasSelectedGame;
@@ -250,6 +270,9 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedTab = AppTab.Library;
         await LibraryViewModel.LoadCommand.ExecuteAsync(null);
     }
+
+    [RelayCommand]
+    private void GoToOptiScaler() => SelectedTab = AppTab.OptiScaler;
 
     [RelayCommand]
     private async Task GoToSettingsAsync()

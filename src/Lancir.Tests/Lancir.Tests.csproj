@@ -16,6 +16,13 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 
+  <!-- OptiScalerReadingTests: sayfanın exe içinden okunması bu gömülü örneklerle denenir -->
+  <ItemGroup>
+    <EmbeddedResource Include="OptiScaler\ornek\ayarlar.html" LogicalName="ayarlar.html" />
+    <EmbeddedResource Include="OptiScaler\ornek\yonetici.js" LogicalName="yonetici.js" />
+    <EmbeddedResource Include="OptiScaler\ornek\yonetici.css" LogicalName="yonetici.css" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

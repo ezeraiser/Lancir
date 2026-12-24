@@ -493,7 +493,7 @@ public sealed class PlaytimeTracker : IDisposable
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
     private static extern bool QueryFullProcessImageName(IntPtr process, int flags, System.Text.StringBuilder path, ref int size);
 
-    private static string? QueryImagePath(int processId)
+    internal static string? QueryImagePath(int processId)
     {
         var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
         if (handle == IntPtr.Zero)

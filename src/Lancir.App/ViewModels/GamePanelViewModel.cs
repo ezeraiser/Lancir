@@ -169,16 +169,13 @@ public sealed partial class DetailTab : ObservableObject
     [ObservableProperty]
     private bool _isEnabled = true;
 
-    /// <summary>Sekme çubuğunda görünür mü (tercih + koşul, örn. OptiScaler yalnızca mod aktifken).</summary>
+    /// <summary>Sekme çubuğunda görünür mü (tercih + koşul, örn. OptiScaler yalnızca kurulu oyunda).</summary>
     [ObservableProperty]
     private bool _isVisible = true;
 
     [ObservableProperty]
     private bool _isSelected;
 }
-
-/// <summary>OptiScaler sekmesindeki bir ayar satırı (şimdilik statik örnek veri).</summary>
-public sealed record OptiScalerOption(string Label, string Value, string? Hint = null);
 
 public sealed record SessionRow(string DateText, string DurationText);
 
@@ -311,6 +308,9 @@ public sealed partial class GamePanelViewModel : ObservableObject
             LoadTabVisibility();
             LoadHeaderSetting();
         }));
+        OptiScalerSettings = new OptiScalerViewModel(settingsService, () => library.Games.Select(g => g.Game).ToList());
+        OptiScalerSettings.GameRequested += folder =>
+            library.SelectGame(library.Games.FirstOrDefault(g => OptiScalerViewModel.ExeFolderOf(g.Game) == folder));
         AttachGame(Library.SelectedGame);
     }
 
@@ -422,7 +422,7 @@ public sealed partial class GamePanelViewModel : ObservableObject
     {
         foreach (var tab in Tabs)
         {
-            tab.IsVisible = tab.IsEnabled && (tab.Key != "optiscaler" || IsOptiScalerEnabled);
+            tab.IsVisible = tab.IsEnabled && (tab.Key != "optiscaler" || HasOptiScaler);
         }
 
         if (Tabs.FirstOrDefault(t => t.Key == SelectedTab) is not { IsVisible: true })
@@ -432,49 +432,6 @@ public sealed partial class GamePanelViewModel : ObservableObject
 
         OnSelectedTabChanged(SelectedTab);
     }
-
-    // ---- OptiScaler (şimdilik yalnızca arayüz: kurulum yok, değerler statik) ----
-
-    /// <summary>OptiScaler anahtarı. Henüz kurulum yapılmadığından yalnızca sekmeyi gösterir/gizler.</summary>
-    [ObservableProperty]
-    private bool _isOptiScalerEnabled;
-
-    partial void OnIsOptiScalerEnabledChanged(bool value)
-    {
-        UpdateTabVisibility();
-        if (value)
-        {
-            SelectedTab = "optiscaler";
-        }
-        else if (SettingsSubTab == "optiscaler")
-        {
-            SettingsSubTab = "info";
-        }
-    }
-
-    public string OptiScalerVersionText => "v0.7.9 · dxgi.dll";
-
-    public IReadOnlyList<OptiScalerOption> OptiScalerUpscaling { get; } =
-    [
-        new(Loc.T("DirectX 12 ölçekleyicisi"), "FSR 3.1", Loc.T("Oyunun DLSS / FSR / XeSS girdisi buna yönlendirilir.")),
-        new(Loc.T("DirectX 11 / Vulkan"), "XeSS 2.0"),
-        new(Loc.T("Kalite modu"), Loc.T("Dengeli (×1,7)")),
-        new(Loc.T("Çıkış ölçekleme"), Loc.T("Kapalı")),
-    ];
-
-    public IReadOnlyList<OptiScalerOption> OptiScalerFrameGen { get; } =
-    [
-        new(Loc.T("Kare üretimi türü"), "OptiFG (FSR 3.1 FG)"),
-        new(Loc.T("Kullanıcı arayüzü"), Loc.T("Ayrı yakala (HUDfix)")),
-        new("Fakenvapi / Reflex", Loc.T("Açık"), Loc.T("AMD ve Intel kartlarda Reflex desteği sağlar.")),
-    ];
-
-    public IReadOnlyList<OptiScalerOption> OptiScalerOther { get; } =
-    [
-        new("RCAS", Loc.T("Açık · 0,40"), Loc.T("Ölçekleme sonrası keskinleştirme")),
-        new(Loc.T("DLSS sahteciliği (DXGI)"), Loc.T("Açık")),
-        new(Loc.T("Oyun içi menü"), "Insert"),
-    ];
 
     public ObservableCollection<SessionRow> RecentSessions { get; } = [];
 
@@ -770,6 +727,7 @@ public sealed partial class GamePanelViewModel : ObservableObject
         OnPropertyChanged(nameof(LaunchUri));
         OnPropertyChanged(nameof(IsLaunchUriInvalid));
         NotifyGameSettingsChanged();
+        _ = RefreshOptiScalerAsync(); // exe yolu değişmiş olabilir
         RebuildStars();
         RebuildTags();
         RebuildGenres();
@@ -820,6 +778,7 @@ public sealed partial class GamePanelViewModel : ObservableObject
         OnPropertyChanged(nameof(LaunchUri));
         OnPropertyChanged(nameof(IsLaunchUriInvalid));
         NotifyGameSettingsChanged();
+        _ = RefreshOptiScalerAsync();
         NewTag = "";
 
         RebuildStars();

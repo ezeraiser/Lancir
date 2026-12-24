@@ -198,6 +198,9 @@ public sealed class AppSettings
     /// <summary>Detay panelinde gizlenen sekmeler (achievements, gallery, optiscaler, settings). Genel sekmesi gizlenemez.</summary>
     public List<string> HiddenDetailTabs { get; set; } = [];
 
+    /// <summary>Kullanıcının seçtiği ortak OptiScaler klasörü; null ise oyunların OptiScaler.ini dosyalarından bulunur.</summary>
+    public string? OptiScalerFolder { get; set; }
+
     /// <summary>Detay panelinin başlığında oyunun klibi arka planda döner (açıklamada klip varsa).</summary>
     public bool AnimatedPanelHeader { get; set; } = true;
 

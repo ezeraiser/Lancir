@@ -207,7 +207,7 @@
                             <TextBlock Text="{loc:Tr 'Sekmeler'}" FontWeight="SemiBold" Margin="0,0,0,4" />
                             <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
                                        Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Detay panelinde gösterilecek sekmeler. Genel sekmesi her zaman görünür; OptiScaler sekmesi yalnızca mod açıkken çıkar.'}" />
+                                       Text="{loc:Tr 'Detay panelinde gösterilecek sekmeler. Genel sekmesi her zaman görünür; OptiScaler sekmesi yalnızca OptiScaler kurulu oyunlarda çıkar.'}" />
                             <ItemsControl ItemsSource="{Binding DetailTabRows}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>

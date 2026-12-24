@@ -497,7 +497,7 @@ public partial class GamePanelView : UserControl
         {
             var item = new MenuItem
             {
-                Header = tab.Key == "optiscaler" ? $"{tab.Title}  ({Loc.T("yalnızca aktifken")})" : tab.Title,
+                Header = tab.Key == "optiscaler" ? $"{tab.Title}  ({Loc.T("yalnızca kurulu oyunda")})" : tab.Title,
                 IsCheckable = true,
                 IsChecked = tab.IsEnabled,
                 IsEnabled = tab.CanHide,

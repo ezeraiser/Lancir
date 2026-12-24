@@ -18,6 +18,8 @@
          disk and crash at start. Both default-item rules are switched off; resources are listed explicitly below. -->
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
     <EnableDefaultAssets>false</EnableDefaultAssets>
+    <!-- LibVLCSharp'ın getirdiği Windows App SDK, WebView2'yi WinRT (WinUI) biçimine çevirir; Lancir WPF denetimini kullanır -->
+    <WebView2EnableCsWinRTProjection>false</WebView2EnableCsWinRTProjection>
     <!-- no .pdb files next to the exe in Release builds -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <Version>1.2.5.12</Version>
@@ -46,6 +48,8 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.13" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <!-- OptiScaler sayfası (OptiScalerView); Windows'un kendi WebView2 çalışma zamanını kullanır -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>
 
@@ -81,16 +85,19 @@
     <None Include="@(VlcFile)" Link="libvlc\%(Dest)\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- LibVLCSharp's Windows 10 build depends on the Windows App SDK (WinUI, WebView2, AI/ML projections: about 40 MB) and SharpDX,
+  <!-- LibVLCSharp's Windows 10 build depends on the Windows App SDK (WinUI, AI/ML projections: about 40 MB) and SharpDX,
        but only for its own WinUI/UWP video views. Lancir uses just the core LibVLCSharp.Shared classes, so those packages' files
        are left out of the published app (excluding the packages themselves does not help: their dependencies still flow in). -->
   <Target Name="DropUnusedWindowsAppSdkFiles" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <_UnusedPublishFile Include="@(ResolvedFileToPublish)"
-                          Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != '' And ($([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('Microsoft.WindowsAppSDK')) Or '%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.Web.WebView2' Or $([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('SharpDX')))" />
+                          Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != '' And ($([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('Microsoft.WindowsAppSDK')) Or $([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('SharpDX')))" />
       <!-- the same packages' files that carry no package id in the publish list -->
       <_UnusedPublishFile Include="@(ResolvedFileToPublish)"
-                          Condition="'%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'Microsoft.Web.WebView2.Core.dll' Or '%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'Microsoft.Web.WebView2.Core.Projection.dll' Or '%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'System.Numerics.Tensors.dll'" />
+                          Condition="'%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'System.Numerics.Tensors.dll'" />
+      <!-- WebView2'den yalnızca OptiScaler sayfasının kullandığı kalır: Core, Wpf ve WebView2Loader -->
+      <_UnusedPublishFile Include="@(ResolvedFileToPublish)"
+                          Condition="$([System.String]::new('%(ResolvedFileToPublish.Filename)').StartsWith('Microsoft.Web.WebView2')) And ('%(ResolvedFileToPublish.Extension)' == '.xml' Or '%(ResolvedFileToPublish.Filename)' == 'Microsoft.Web.WebView2.WinForms' Or '%(ResolvedFileToPublish.Filename)' == 'Microsoft.Web.WebView2.Core.Projection')" />
       <ResolvedFileToPublish Remove="@(_UnusedPublishFile)" />
     </ItemGroup>
   </Target>

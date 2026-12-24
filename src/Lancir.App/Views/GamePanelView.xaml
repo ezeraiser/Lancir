@@ -8,6 +8,7 @@
              xmlns:core="clr-namespace:Lancir.Core.Models;assembly=Lancir.Core"
              xmlns:ctrl="clr-namespace:Lancir.App.Controls"
              xmlns:svc="clr-namespace:Lancir.App.Services"
+             xmlns:views="clr-namespace:Lancir.App.Views"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:GamePanelViewModel}">
@@ -238,85 +239,6 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-
-        <!-- OptiScaler sekmesi: şimdilik statik örnek veriler (kurulum yok) -->
-        <DataTemplate x:Key="OptiScalerGroup">
-            <ItemsControl ItemsSource="{Binding}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:OptiScalerOption}">
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Label}" FontSize="13" />
-                                <TextBlock Text="{Binding Hint}" Style="{StaticResource SmallLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0">
-                                    <TextBlock.Visibility>
-                                        <Binding Path="Hint" Converter="{StaticResource NullToVisibilityConverter}" />
-                                    </TextBlock.Visibility>
-                                </TextBlock>
-                            </StackPanel>
-                            <Border Grid.Column="1" MinWidth="150" Height="32" Margin="16,0,0,0" Padding="10,0" CornerRadius="6"
-                                    Background="#0DFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" VerticalAlignment="Center">
-                                <DockPanel VerticalAlignment="Center">
-                                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="ChevronDown24" FontSize="11" Margin="10,0,0,0"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                    <TextBlock Text="{Binding Value}" FontSize="12.5" />
-                                </DockPanel>
-                            </Border>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </DataTemplate>
-
-        <DataTemplate x:Key="Tab.optiscaler">
-            <StackPanel>
-                <Border Style="{StaticResource PanelCardStyle}" Padding="16,12">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:Button Content="{loc:Tr 'Güncelle'}" Padding="12,5" Margin="0,0,8,0" IsEnabled="False" />
-                            <ui:Button Content="{loc:Tr 'Kaldır'}" Padding="12,5" IsEnabled="False" />
-                        </StackPanel>
-                        <Border Width="8" Height="8" CornerRadius="4" Background="#34D399" Margin="0,0,10,0" VerticalAlignment="Center" />
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold"><Run Text="OptiScaler" /><Run Text="  " /><Run Text="{Binding Panel.OptiScalerVersionText, Mode=OneWay}" FontWeight="Normal" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" /></TextBlock>
-                            <TextBlock Text="{loc:Tr 'Örnek veriler gösteriliyor; kurulum ve ayarların kaydı henüz yok.'}" Style="{StaticResource SmallLabelStyle}" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="14" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0">
-                        <Border Style="{StaticResource PanelCardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{loc:Tr 'Ölçekleme'}" Style="{StaticResource CardTitleStyle}" />
-                                <ContentControl Content="{Binding Panel.OptiScalerUpscaling}" ContentTemplate="{StaticResource OptiScalerGroup}" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                        <Border Style="{StaticResource PanelCardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{loc:Tr 'Kare üretimi'}" Style="{StaticResource CardTitleStyle}" />
-                                <ContentControl Content="{Binding Panel.OptiScalerFrameGen}" ContentTemplate="{StaticResource OptiScalerGroup}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource PanelCardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{loc:Tr 'Keskinlik ve uyumluluk'}" Style="{StaticResource CardTitleStyle}" />
-                                <ContentControl Content="{Binding Panel.OptiScalerOther}" ContentTemplate="{StaticResource OptiScalerGroup}" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-            </StackPanel>
-        </DataTemplate>
 
         <!-- ================= card contents ================= -->
 
@@ -1036,7 +958,7 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- ============ başlık (sabit): kapak | ad + favori, yıl · durum · puan | OptiScaler anahtarı, Oynat, süreler, son 14 gün ============ -->
+            <!-- ============ başlık (sabit): kapak | ad + favori, yıl · durum · puan | OptiScaler düğmesi, Oynat, süreler, son 14 gün ============ -->
             <!-- başlık arka planı: ilk ekran görüntüsü; koyu katman yok, görsel her kenarda (üst, alt, sol, sağ)
                  saydamlaşarak panelin zeminine karışır, böylece sert bir blok kenarı oluşmaz -->
             <Grid Grid.Row="0" ClipToBounds="True" IsHitTestVisible="False"
@@ -1166,31 +1088,8 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- sağ blok: OptiScaler anahtarı, üstte Oynat, altında süreler ve son 14 gün -->
+                <!-- sağ blok: üstte Oynat, altında süreler ve son 14 gün -->
                 <StackPanel Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Right">
-                    <Border HorizontalAlignment="Right" CornerRadius="16" Padding="12,0,4,0" Height="32" Margin="0,-6,0,14"
-                            Background="#66000000" BorderBrush="#1FFFFFFF" BorderThickness="1"
-                            ToolTip="{loc:Tr 'Açıkken OptiScaler ayarları OptiScaler sekmesinde görünür'}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="OptiScaler" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
-                            <TextBlock FontSize="11.5" Margin="8,0,4,0" VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="{loc:Tr 'Kapalı'}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsOptiScalerEnabled}" Value="True">
-                                                <Setter Property="Text" Value="{loc:Tr 'Aktif'}" />
-                                                <Setter Property="Foreground" Value="#A7F3D0" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <ui:ToggleSwitch IsChecked="{Binding IsOptiScalerEnabled}" VerticalAlignment="Center" Margin="0,0,-6,0" />
-                        </StackPanel>
-                    </Border>
-
                     <ui:Button Appearance="Primary" HorizontalAlignment="Right" Padding="32,11" FontSize="14.5"
                                Icon="{ui:SymbolIcon Play24}" Command="{Binding Library.LaunchGameCommand}"
                                CommandParameter="{Binding Game}" IsEnabled="{Binding Game.CanLaunch}">
@@ -1384,7 +1283,43 @@
             </Grid>
 
             <!-- ============ sekme içerikleri (yalnızca bu bölüm kayar) ============ -->
+            <!-- OptiScaler sekmesi: ayarlar burada açılır. Kart alanının dışındadır, çünkü sayfanın kendi kaydırması vardır;
+                 tarayıcı alanı WPF öğelerinin üstünde çizildiği için görsel / video görüntüleyici açıkken gizlenir -->
+            <DockPanel Grid.Row="2" Margin="28,12,16,8">
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding SelectedTab}" Value="optiscaler" />
+                                    <Condition Binding="{Binding IsOverlayOpen}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DockPanel.Style>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,12,8">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Command="{Binding OpenOptiScalerPageCommand}"
+                            ToolTip="{loc:Tr 'Tam sayfada aç'}">
+                        <ui:SymbolIcon Symbol="Open24" FontSize="16" />
+                    </Button>
+                    <TextBlock Text="{Binding OptiScalerVersionText}" Style="{StaticResource SmallLabelStyle}" VerticalAlignment="Center" />
+                </DockPanel>
+                <views:OptiScalerView FollowsGame="True" DataContext="{Binding OptiScalerSettings}" />
+            </DockPanel>
+
             <ScrollViewer x:Name="CardsScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" ScrollChanged="OnCardsScrollChanged">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedTab}" Value="optiscaler">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
                 <Grid x:Name="CardsHost" Margin="28,18,24,28" SizeChanged="OnCardsHostSizeChanged" RequestBringIntoView="OnCardsRequestBringIntoView">
 
                     <!-- Genel: solda öne çıkan Görseller / Hakkında / Notlarım; sağda dar sütun Etkinlik / Künye / Türler ve etiketler -->
@@ -1558,10 +1493,7 @@
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Card.gallery}" />
                     </Border>
 
-                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Tab.optiscaler}"
-                                    Visibility="{Binding SelectedTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=optiscaler}" />
-
-                    <!-- Oyun ayarları: tam genişlik, alt sekmeler (Bilgiler / Başlatma / OptiScaler); her şey kendiliğinden kaydedilir -->
+                    <!-- Oyun ayarları: tam genişlik, alt sekmeler (Bilgiler / Başlatma); her şey kendiliğinden kaydedilir -->
                     <Grid Visibility="{Binding SelectedTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=settings}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -1637,22 +1569,6 @@
                                 <StackPanel Orientation="Horizontal">
                                     <ui:SymbolIcon Symbol="Rocket24" FontSize="14" Margin="0,0,6,0" />
                                     <TextBlock Text="{loc:Tr 'Başlatma'}" />
-                                </StackPanel>
-                            </Button>
-                            <Button CommandParameter="optiscaler"
-                                    Visibility="{Binding IsOptiScalerEnabled, Converter={StaticResource NullToVisibilityConverter}}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SubTabButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding SettingsSubTab}" Value="optiscaler">
-                                                <Setter Property="Tag" Value="on" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                                <StackPanel Orientation="Horizontal">
-                                    <Border Width="7" Height="7" CornerRadius="3.5" Background="#34D399" Margin="0,1,7,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="OptiScaler" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -1776,9 +1692,6 @@
                                 </StackPanel>
                             </Grid>
 
-                            <!-- OptiScaler (mod açıkken) -->
-                            <ContentControl x:Name="SubPage_optiscaler" Content="{Binding}" ContentTemplate="{StaticResource Tab.optiscaler}"
-                                            Visibility="{Binding SettingsSubTab, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=optiscaler}" />
                         </Grid>
                     </Grid>
                 </Grid>

@@ -13,6 +13,7 @@ version used here.
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (and its Windows native library) | 2.88.9 | MIT | reading and writing the WebP thumbnail cache |
 | [WPF-UI](https://github.com/lepoco/wpfui) | 4.3.0 | MIT | the app's Fluent look and icons |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | 8.3.2 | MIT | MVVM helpers |
+| [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) | 1.0.3967.48 | BSD-3-Clause | showing the OptiScaler settings page (the browser engine itself is Windows' own) |
 | Entity Framework Core, Microsoft.Data.Sqlite, Microsoft.Extensions.* (Microsoft) | 10.0.x | MIT | the library database and app plumbing |
 | [System.Drawing.Common](https://github.com/dotnet/runtime) | 10.0.x | MIT | reading icons from game executables |
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | 2.1.6 | Apache-2.0 | SQLite native bindings |
@@ -67,3 +68,35 @@ and their terms of use apply to the data you fetch (covers, descriptions, achiev
 
 Game names, covers, screenshots and descriptions shown in the app belong to their respective owners and are fetched from
 those services at your request; they are not part of this repository.
+
+## Microsoft Edge WebView2 SDK
+
+```
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors 
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

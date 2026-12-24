@@ -118,6 +118,13 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="NavOptiScalerStyle" TargetType="ui:Button" BasedOn="{StaticResource NavButtonBase}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=Window}}" Value="OptiScaler">
+                    <Setter Property="Appearance" Value="Secondary" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="NavSettingsStyle" TargetType="ui:Button" BasedOn="{StaticResource NavButtonBase}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=Window}}" Value="Settings">
@@ -266,6 +273,19 @@
                     </ui:Button.Visibility>
                 </ui:Button>
 
+                <ui:Button DockPanel.Dock="Bottom" Content="OptiScaler" Icon="{ui:SymbolIcon TopSpeed24}" Style="{StaticResource NavOptiScalerStyle}"
+                           Command="{Binding GoToOptiScalerCommand}">
+                    <ui:Button.Visibility>
+                        <Binding Path="IsNavCollapsed" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
+                    </ui:Button.Visibility>
+                </ui:Button>
+                <ui:Button DockPanel.Dock="Bottom" Icon="{ui:SymbolIcon TopSpeed24}" HorizontalContentAlignment="Center" Padding="0,9" ToolTip="OptiScaler" Style="{StaticResource NavOptiScalerStyle}"
+                           Command="{Binding GoToOptiScalerCommand}">
+                    <ui:Button.Visibility>
+                        <Binding Path="IsNavCollapsed" Converter="{StaticResource NullToVisibilityConverter}" />
+                    </ui:Button.Visibility>
+                </ui:Button>
+
                 <!-- the library's own tools (sort, view, add) sit above the pages at the bottom of the strip; only on the library page -->
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,10">
                     <StackPanel.Visibility>
@@ -332,6 +352,14 @@
                                  ConverterParameter="Settings" />
                     </views:SettingsView.Visibility>
                 </views:SettingsView>
+
+                <views:OptiScalerView DataContext="{Binding OptiScalerViewModel}">
+                    <views:OptiScalerView.Visibility>
+                        <Binding Path="DataContext.SelectedTab" RelativeSource="{RelativeSource AncestorType=Window}"
+                                 Converter="{StaticResource EnumEqualsToVisibilityConverter}"
+                                 ConverterParameter="OptiScaler" />
+                    </views:OptiScalerView.Visibility>
+                </views:OptiScalerView>
 
             </Grid>
 
