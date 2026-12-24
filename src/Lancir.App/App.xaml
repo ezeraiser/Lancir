@@ -11,6 +11,7 @@
                 <ui:ThemesDictionary Theme="Dark" />
                 <ui:ControlsDictionary />
                 <ResourceDictionary Source="Views/OverlayDialogStyle.xaml" />
+                <ResourceDictionary Source="Controls/SettingsStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <conv:EnumEqualsToVisibilityConverter x:Key="EnumEqualsToVisibilityConverter" />

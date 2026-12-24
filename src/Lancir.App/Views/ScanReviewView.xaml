@@ -93,7 +93,7 @@
                     <Binding Path="Items.Count" Converter="{StaticResource NullToVisibilityConverter}"
                              ConverterParameter="Invert" />
                 </StackPanel.Visibility>
-                <ui:SymbolIcon Symbol="FolderSearch24" FontSize="32"
+                <ui:SymbolIcon Symbol="FolderOpen24" FontSize="32"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                HorizontalAlignment="Center" />
                 <TextBlock Text="{loc:Tr 'Taranacak yeni oyun bulunamadı'}" Margin="0,10,0,0"

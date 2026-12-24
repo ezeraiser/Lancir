@@ -255,8 +255,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     /// <summary>
     /// Ayarlar sol menüsündeki sıra (grup başlıkları da sayılır): 0 Uygulama, 1 Genel, 2 Görünüm, 3 Başarımlar, 4 Kütüphane,
-    /// 5 Steam, 6 Görsel kaynakları, 7 Klasör Tara, 8 İşler, 9 Sistem, 10 Performans, 11 Performans İzleme, 12 Yedekleme,
-    /// 13 Gelişmiş, 14 Güncelleme, 15 OptiScaler, 16 Debug Konsol. SettingsView.xaml'deki sekme sırası değişirse burası da güncellenmelidir.
+    /// 5 Steam, 6 Görsel kaynakları, 7 Oyun klasörleri, 8 Eşleştirme, 9 Sistem, 10 Bellek ve depolama, 11 Performans göstergesi, 12 Yedekleme,
+    /// 13 Gelişmiş, 14 Güncelleme, 15 OptiScaler, 16 Uygulama günlüğü. SettingsView.xaml'deki sekme sırası değişirse burası da güncellenmelidir.
     /// </summary>
     public const int ScanSectionIndex = 7;
 

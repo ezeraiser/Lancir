@@ -197,7 +197,7 @@
                     </ui:Button>
                 </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="{loc:Tr 'Ayarlar → İşler bölümünden izleyebilir ve iptal edebilirsiniz'}">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="{loc:Tr 'Ayarlar → Eşleştirme bölümünden izleyebilir ve iptal edebilirsiniz'}">
                 <StackPanel.Visibility>
                     <Binding Path="IsMatchJobRunning" Converter="{StaticResource NullToVisibilityConverter}" />
                 </StackPanel.Visibility>
@@ -285,7 +285,7 @@
                                HorizontalAlignment="Center" />
                 <TextBlock Text="{loc:Tr 'Henüz kütüphanenizde oyun yok'}" FontSize="15" Margin="0,12,0,4"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="{loc:Tr 'Ayarlar → Klasör Tara bölümünden başlayın'}"
+                <TextBlock Text="{loc:Tr 'Ayarlar → Oyun klasörleri bölümünden başlayın'}"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            HorizontalAlignment="Center" />
             </StackPanel>

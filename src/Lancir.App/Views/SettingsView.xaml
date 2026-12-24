@@ -11,23 +11,40 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:SettingsViewModel}">
+    <!-- Sayfa, grup ve satırların görünümü Controls/SettingsStyles.xaml'de. Yeni ayar = ilgili gruba bir ctrl:SettingRow. -->
     <UserControl.Resources>
-        <!-- Sol gruplu gezinme: sekmeler soldaki dikey listede, gruplar küçük başlıklarla ayrılır -->
+        <Style TargetType="Hyperlink" BasedOn="{StaticResource {x:Type Hyperlink}}">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
         <Style x:Key="NavTabControl" TargetType="TabControl">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="210" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,12,0" Focusable="False">
-                                <StackPanel IsItemsHost="True" />
-                            </ScrollViewer>
+                            <DockPanel x:Name="Nav" Width="230" Margin="0,4,28,0">
+                                <Border x:Name="NavTopSpace" DockPanel.Dock="Top"
+                                        Height="{TemplateBinding ctrl:SettingsNav.TopSpace}" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <StackPanel IsItemsHost="True" Margin="0,0,8,16" />
+                                </ScrollViewer>
+                            </DockPanel>
                             <!-- bu ad olmadan ekran okuyucular bölümlerin içini göremez -->
                             <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" ContentSource="SelectedContent" />
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="ctrl:SettingsNav.IsCompact" Value="True">
+                                <Setter TargetName="Nav" Property="Width" Value="56" />
+                                <Setter TargetName="Nav" Property="Margin" Value="0,4,12,0" />
+                                <Setter TargetName="NavTopSpace" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                            <Trigger Property="ctrl:SettingsNav.IsSearching" Value="True">
+                                <Setter TargetName="PART_SelectedContentHost" Property="Visibility" Value="Hidden" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -35,14 +52,20 @@
         <Style TargetType="TabItem">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Margin="0,1" Padding="12,8" CornerRadius="8" Background="Transparent">
+                        <Border x:Name="Bd" Margin="0,1" Padding="12,8" CornerRadius="7" Background="Transparent">
                             <Grid>
-                                <Border x:Name="Bar" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" Margin="-8,0,0,0"
+                                <Border x:Name="Bar" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" Margin="-10,0,0,0"
                                         Background="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed" />
-                                <ContentPresenter ContentSource="Header" TextElement.Foreground="{TemplateBinding Foreground}" />
+                                <DockPanel>
+                                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="{TemplateBinding ctrl:SettingsNav.Icon}" FontSize="18"
+                                                   Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                                    <ContentPresenter x:Name="Label" ContentSource="Header" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                      TextElement.FontSize="14" TextElement.Foreground="{TemplateBinding Foreground}" />
+                                </DockPanel>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -53,13 +76,19 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
                                 <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
                                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <!-- yalnızca ada: TabItem'a verilseydi sayfanın bütün yazıları kalınlaşırdı -->
+                                <Setter TargetName="Label" Property="TextElement.FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="ctrl:SettingsNav.IsCompact" Value="True">
+                                <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+                                <Setter Property="ToolTip" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- grup başlığı: seçilemez, altındaki sayfalardan belirgin -->
         <Style x:Key="NavHeaderTab" TargetType="TabItem">
             <Setter Property="IsEnabled" Value="False" />
             <Setter Property="Focusable" Value="False" />
@@ -67,191 +96,159 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <ContentPresenter ContentSource="Header" Margin="12,16,0,4"
-                                          TextElement.FontSize="11" TextElement.FontWeight="SemiBold"
-                                          TextElement.Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <Grid Margin="0,18,0,6">
+                            <ContentPresenter x:Name="Label" ContentSource="Header" Margin="12,0,0,0"
+                                              TextElement.FontSize="14" TextElement.FontWeight="Bold"
+                                              TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <Border x:Name="Line" Height="1" Margin="8,0" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="ctrl:SettingsNav.IsCompact" Value="True">
+                                <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
     </UserControl.Resources>
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <TextBlock Grid.Row="0" Text="{loc:Tr 'Ayarlar'}" FontSize="26" FontWeight="SemiBold" Margin="0,4,0,12" />
-        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0"
+        <!-- sol listenin üstünde durur; TabControl'ün içine konsa ekran okuyucular göremez -->
+        <StackPanel x:Name="NavTop" Width="230" Margin="0,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Panel.ZIndex="1">
+            <TextBlock Text="{loc:Tr 'Ayarlar'}" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,14" />
+            <ui:TextBox x:Name="SearchBox" PlaceholderText="{loc:Tr 'Ayarlarda ara'}" Icon="{ui:SymbolIcon Search24}"
+                        AutomationProperties.Name="{loc:Tr 'Ayarlarda ara'}"
+                        TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown" ToolTip="Ctrl+F" />
+        </StackPanel>
+
+        <TabControl x:Name="Sections" Background="Transparent" BorderThickness="0" Padding="0"
+                    ctrl:SettingsNav.TopSpace="{Binding ActualHeight, ElementName=NavTop}"
                     Style="{StaticResource NavTabControl}"
                     SelectedIndex="{Binding SelectedSectionIndex, Mode=TwoWay}">
             <TabItem Header="{loc:Tr 'Uygulama'}" Style="{StaticResource NavHeaderTab}" />
-            <TabItem Header="{loc:Tr 'Genel'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="Dil / Language" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
-                                      DisplayMemberPath="Label" HorizontalAlignment="Stretch" />
-                            <StackPanel Margin="0,12,0,0">
-                                <StackPanel.Visibility>
-                                    <Binding Path="NeedsRestart" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </StackPanel.Visibility>
-                                <TextBlock Text="{loc:Tr 'Dil değişikliği uygulamanın yeniden başlatılmasıyla geçerli olur.'}" FontSize="12"
-                                           TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <ui:Button Content="{loc:Tr 'Şimdi yeniden başlat'}" Command="{Binding RestartAppCommand}"
-                                           Appearance="Primary" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                                            <TextBlock Text="{loc:Tr 'Başlangıç ve pencere'}" FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                                CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                            <StackPanel>
-                                <CheckBox Content="{loc:Tr 'Windows ile birlikte başlat'}" IsChecked="{Binding RunAtStartup}" />
-                                <TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}" FontSize="12" Margin="0,4,0,0"
-                                           TextWrapping="Wrap" Text="{Binding StartupMessage}">
-                                    <TextBlock.Visibility>
-                                        <Binding Path="StartupMessage" Converter="{StaticResource NullToVisibilityConverter}" />
-                                    </TextBlock.Visibility>
-                                </TextBlock>
-
-                                <CheckBox Content="{loc:Tr 'Windows ile başlayınca simge durumunda başlat'}" IsChecked="{Binding StartMinimizedAtWindowsStartup}"
-                                          IsEnabled="{Binding RunAtStartup}" Margin="0,12,0,0" />
-                                <CheckBox Content="{loc:Tr 'Her açılışta simge durumunda başlat'}" IsChecked="{Binding StartMinimized}" Margin="0,12,0,0" />
-                                <CheckBox Content="{loc:Tr 'Simge durumuna alınca sistem tepsisine gönder (sağ alt köşe)'}"
-                                          IsChecked="{Binding MinimizeToTray}" Margin="0,12,0,0" />
-                                <CheckBox Content="{loc:Tr 'Kapat (X) düğmesi sistem tepsisine küçültsün'}"
-                                          IsChecked="{Binding CloseToTray}" Margin="0,12,0,0" />
-
-                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,12,0,0"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Tr 'Sistem tepsisindeyken Lancir çalışmaya ve oynama sürelerini saymaya devam eder. Simgeye tıklayarak açar, sağ tıklayarak çıkış yaparsınız. Aynı anda yalnızca bir Lancir çalışır: ikinci kez başlatmak mevcut pencereyi öne getirir.'}" />
-                            </StackPanel>
-                        </Border>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+            <TabItem Header="{loc:Tr 'Genel'}" ctrl:SettingsNav.Icon="Settings24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Genel'}" Description="{loc:Tr 'Dil, açılış ve pencere davranışı.'}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup>
+                            <ctrl:SettingRow Title="Dil / Language">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Yeniden başlatma gerekiyor'}" Description="{loc:Tr 'Yeni dil, Lancir yeniden açılınca geçerli olur.'}" Visibility="{Binding NeedsRestart, Converter={StaticResource NullToVisibilityConverter}}">
+                                <ui:Button Content="{loc:Tr 'Şimdi yeniden başlat'}" Command="{Binding RestartAppCommand}" Appearance="Primary" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Açılış'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Windows ile birlikte başlat'}">
+                                <ui:ToggleSwitch IsChecked="{Binding RunAtStartup}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding StartupMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SettingNote}" Text="{Binding StartupMessage}" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Windows ile başlayınca küçültülmüş aç'}" IsEnabled="{Binding RunAtStartup}">
+                                <ui:ToggleSwitch IsChecked="{Binding StartMinimizedAtWindowsStartup}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Her açılışta küçültülmüş aç'}">
+                                <ui:ToggleSwitch IsChecked="{Binding StartMinimized}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Pencere'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Küçültünce sistem tepsisine gönder'}" Description="{loc:Tr 'Lancir görev çubuğu yerine sağ alttaki simgelerin arasında durur.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding MinimizeToTray}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Kapat (X) düğmesi sistem tepsisine küçültsün'}" Description="{loc:Tr 'Lancir çalışmaya ve oynama sürelerini saymaya devam eder. Çıkmak için simgeye sağ tıkla.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding CloseToTray}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Oynama süresi'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Yeni oyun arama aralığı'}" Description="{loc:Tr 'Uzun aralık süre kaybettirmez, daha az işlemci kullanır; yalnızca oyunun başladığı biraz geç fark edilir.'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider Style="{StaticResource SettingSlider}" Minimum="{Binding MinCheckSeconds, Mode=OneWay}" Maximum="{Binding MaxCheckSeconds, Mode=OneWay}"
+                                            TickFrequency="5" Value="{Binding PlaytimeCheckSeconds}" />
+                                    <TextBlock Style="{StaticResource SettingValue}" Text="{Binding PlaytimeCheckText}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'Görünüm'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Görünüm'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24"
-                            DataContext="{x:Static svc:GameNameAppearance.Instance}">
-                        <StackPanel>
-                            <TextBlock Text="{loc:Tr 'Oyun adı yazısı'}" FontWeight="SemiBold" Margin="0,0,0,4" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap">
-                                <Run Text="{loc:Tr 'Kütüphane kutucukları, liste ve detay panelindeki oyun adları için geçerlidir. Değişiklikler anında uygulanır ve kaydedilir.'}" />
-                            </TextBlock>
-
-                            <TextBlock Text="{loc:Tr 'Yazı tipi'}" FontSize="12" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding FontOptions}" SelectedItem="{Binding SelectedFont}"
-                                      HorizontalAlignment="Stretch" Margin="0,0,0,12">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding}" FontFamily="{Binding}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <Grid Margin="0,0,0,4">
-                                <TextBlock Text="{loc:Tr 'Yazı boyutu'}" FontSize="12" />
-                                <TextBlock Text="{Binding BaseSize, StringFormat={}{0:F0}}" FontSize="12"
-                                           HorizontalAlignment="Right" />
-                            </Grid>
-                            <Slider Minimum="10" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True"
-                                    Value="{Binding BaseSize}" Margin="0,0,0,12" />
-
-                            <TextBlock Text="{loc:Tr 'Kalınlık'}" FontSize="12" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding WeightOptions}" SelectedItem="{Binding SelectedWeight}"
-                                      DisplayMemberPath="Label" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
-
-                            <TextBlock Text="{loc:Tr 'Önizleme: Heroes of Might and Magic: Olden Era'}" Margin="0,0,0,12"
-                                       Style="{StaticResource GameNameCardStyle}" TextTrimming="CharacterEllipsis" />
-
-                            <ui:Button Content="{loc:Tr 'Varsayılana dön'}" Command="{Binding ResetCommand}" HorizontalAlignment="Left" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Kütüphane listeleri'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Soldaki şeritte, oyunların durumuna göre kütüphaneler gösterilir. İstediklerinizi gizleyebilirsiniz.'}" />
-                            <CheckBox Content="{loc:Tr 'Favoriler'}" IsChecked="{Binding ShowFavoritesLibrary}" />
-                            <CheckBox Content="{loc:Tr 'Oynuyorum'}" IsChecked="{Binding ShowPlayingLibrary}" />
-                            <CheckBox Content="{loc:Tr 'Bitirdim'}" IsChecked="{Binding ShowFinishedLibrary}" />
-                            <CheckBox Content="{loc:Tr 'Bıraktım'}" IsChecked="{Binding ShowDroppedLibrary}" />
-                            <CheckBox Content="{loc:Tr 'Listede'}" IsChecked="{Binding ShowBacklogLibrary}" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Oyun detay paneli'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Başlıkta oyunun görselini arka planda göster'}" IsChecked="{Binding AnimatedPanelHeader}" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,4,0,16" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Başlığın arkasında oyunun ilk ekran görüntüsü, kenarlara doğru saydamlaşarak gösterilir.'}" />
-                            <TextBlock Text="{loc:Tr 'Sekmeler'}" FontWeight="SemiBold" Margin="0,0,0,4" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Detay panelinde gösterilecek sekmeler. Genel sekmesi her zaman görünür; OptiScaler sekmesi yalnızca OptiScaler kurulu ya da kurulabilen oyunlarda çıkar.'}" />
-                            <ItemsControl ItemsSource="{Binding DetailTabRows}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <CheckBox Content="{Binding Title}" IsChecked="{Binding IsEnabled}" Margin="0,0,0,4" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ui:Button Content="{loc:Tr 'Varsayılana dön'}" Command="{Binding ResetDetailTabsCommand}"
-                                       HorizontalAlignment="Left" Margin="0,8,0,0" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Kütüphane'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24"
-                            DataContext="{x:Static svc:UiPreferences.Instance}">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Kutucuk görünümünde kapağın ortasındaki oynat düğmesini göster'}"
-                                      IsChecked="{Binding ShowGridPlayButton}" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,6,0,0"
-                                       TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Kapalıyken oyunu detay panelindeki Oynat düğmesinden başlatırsınız. Liste görünümü etkilenmez.'}" />
-                        </StackPanel>
-                    </Border>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+            <TabItem Header="{loc:Tr 'Görünüm'}" ctrl:SettingsNav.Icon="PaintBrush24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Görünüm'}" Description="{loc:Tr 'Oyun adları, kütüphane ve detay paneli nasıl görünsün.'}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Oyun adları'}" DataContext="{x:Static svc:GameNameAppearance.Instance}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Yazı tipi'}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding FontOptions}" SelectedItem="{Binding SelectedFont}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" FontFamily="{Binding}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Yazı boyutu'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider Style="{StaticResource SettingSlider}" Minimum="10" Maximum="24" TickFrequency="1" Value="{Binding BaseSize}" />
+                                    <TextBlock Style="{StaticResource SettingValue}" Text="{Binding BaseSize, StringFormat={}{0:F0}}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Kalınlık'}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding WeightOptions}" SelectedItem="{Binding SelectedWeight}" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Önizleme'}" Stacked="True">
+                                <DockPanel>
+                                    <ui:Button Content="{loc:Tr 'Varsayılana dön'}" Command="{Binding ResetCommand}" DockPanel.Dock="Right" Margin="16,0,0,0" />
+                                    <TextBlock Text="Heroes of Might and Magic: Olden Era" Style="{StaticResource GameNameCardStyle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Kütüphane'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Kapakta oynat düğmesi'}" Description="{loc:Tr 'Kutucuk görünümünde kapağın ortasında durur. Kapalıyken oyunu detay panelinden başlatırsın.'}" DataContext="{x:Static svc:UiPreferences.Instance}">
+                                <ui:ToggleSwitch IsChecked="{Binding ShowGridPlayButton}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Sol menüdeki listeler'}" Description="{loc:Tr 'Kullanmadıklarını gizleyebilirsin.'}" Stacked="True">
+                                <WrapPanel>
+                                    <CheckBox Content="{loc:Tr 'Favoriler'}" IsChecked="{Binding ShowFavoritesLibrary}" Margin="0,0,16,0" />
+                                    <CheckBox Content="{loc:Tr 'Oynuyorum'}" IsChecked="{Binding ShowPlayingLibrary}" Margin="0,0,16,0" />
+                                    <CheckBox Content="{loc:Tr 'Bitirdim'}" IsChecked="{Binding ShowFinishedLibrary}" Margin="0,0,16,0" />
+                                    <CheckBox Content="{loc:Tr 'Bıraktım'}" IsChecked="{Binding ShowDroppedLibrary}" Margin="0,0,16,0" />
+                                    <CheckBox Content="{loc:Tr 'Listede'}" IsChecked="{Binding ShowBacklogLibrary}" Margin="0,0,16,0" />
+                                </WrapPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Oyun detay paneli'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Başlıkta oyunun görselini göster'}" Description="{loc:Tr 'Oyunun ilk ekran görüntüsü başlığın arkasında, kenarlara doğru saydamlaşarak durur.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding AnimatedPanelHeader}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Sekmeler'}" Description="{loc:Tr 'Genel her zaman görünür; OptiScaler yalnızca kurulu ya da kurulabilen oyunlarda çıkar.'}" Stacked="True">
+                                <DockPanel>
+                                    <ui:Button Content="{loc:Tr 'Varsayılana dön'}" Command="{Binding ResetDetailTabsCommand}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" />
+                                    <ItemsControl ItemsSource="{Binding DetailTabRows}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Title}" IsChecked="{Binding IsEnabled}" Margin="0,0,16,0" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DockPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'Başarımlar'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Kaynaklar'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Steam dışı oyunlarda yerel başarımları oku'}" IsChecked="{Binding ReadLocalAchievements}" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,4,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Oyun klasöründe Steam uygulama kimliği (steam_appid.txt vb.) bulunan oyunlarda Steam başarım listesi gösterilir; oyunun Steam API katmanının yazdığı yerel başarım dosyalarından açılanlar işaretlenir. Lancir bu dosyaları yalnızca okur.'}" />
-                            <Grid IsEnabled="{Binding ReadLocalAchievements}">
+            <TabItem Header="{loc:Tr 'Başarımlar'}" ctrl:SettingsNav.Icon="Trophy24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Başarımlar'}" Description="{loc:Tr 'Başarımların nereden okunacağı ve açıldığında ne olacağı.'}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Kaynaklar'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Steam dışı oyunlarda yerel başarımları oku'}" Description="{loc:Tr 'Oyunun yazdığı başarım dosyalarından okunur; Lancir bu dosyaları değiştirmez.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding ReadLocalAchievements}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Okunan kaynaklar'}" Description="{Binding AchievementSourcesSummary}" Expandable="True" IsEnabled="{Binding ReadLocalAchievements}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding AchievementSourcesSummary}" FontWeight="SemiBold" Margin="0,0,0,8" />
                                     <ItemsControl ItemsSource="{Binding AchievementSources}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -284,9 +281,11 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock Text="{loc:Tr 'Özel klasörler'}" FontWeight="SemiBold" Margin="0,16,0,2" />
-                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Emülatörün kayıtlarını farklı bir yere yazıyorsa, içinde oyun kimliği klasörleri (örn. 3669870\achievements.ini) olan klasörü ekle.'}" />
+                                    <ui:Button Content="{loc:Tr 'Yeniden tara'}" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding RefreshAchievementSourcesCommand}" Margin="0,10,0,0" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Özel klasörler'}" Description="{loc:Tr 'Kayıtlar farklı bir yerdeyse, içinde oyun kimliği klasörleri (örn. 3669870\\achievements.ini) olan klasörü ekle.'}" Expandable="True" IsEnabled="{Binding ReadLocalAchievements}">
+                                <StackPanel>
                                     <ItemsControl ItemsSource="{Binding CustomAchievementFolders}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -303,919 +302,661 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                        <ui:Button Content="{loc:Tr 'Klasör ekle…'}" Command="{Binding AddCustomAchievementFolderCommand}" Icon="{ui:SymbolIcon FolderAdd24}" />
-                                        <ui:Button Content="{loc:Tr 'Yeniden tara'}" Command="{Binding RefreshAchievementSourcesCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" Margin="8,0,0,0" />
-                                    </StackPanel>
+                                    <ui:Button Content="{loc:Tr 'Klasör ekle…'}" Icon="{ui:SymbolIcon FolderAdd24}" Command="{Binding AddCustomAchievementFolderCommand}" Margin="0,6,0,0" />
                                 </StackPanel>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Bildirim'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Başarım açılınca bildirim göster'}" IsChecked="{Binding AchievementNotifications}"
-                                      IsEnabled="{Binding ReadLocalAchievements}" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Oynarken yeni bir başarım açıldığında ekranın köşesinde kısa bir bildirim çıkar.'}" />
-                            <StackPanel IsEnabled="{Binding AchievementNotifications}">
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                <TextBlock Text="{loc:Tr 'Bildirim stili'}" VerticalAlignment="Center" Margin="0,0,16,0" MinWidth="64" />
-                                <ComboBox ItemsSource="{Binding ToastStyleNames}" SelectedIndex="{Binding ToastStyleIndex}" MinWidth="170"
-                                          ToolTip="{loc:Tr 'Lancir stili renk ve yazı tipi ayarlarına uyar; diğer stiller kendi renklerini kullanır.'}" />
-                            </StackPanel>
-                            <Grid Margin="0,12,0,0" IsEnabled="{Binding AchievementNotifications}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="{loc:Tr 'Konum'}" VerticalAlignment="Center" Margin="0,0,16,0" />
-                                <ComboBox Grid.Column="1" ItemsSource="{Binding ToastPositionNames}" SelectedIndex="{Binding ToastPositionIndex}"
-                                          HorizontalAlignment="Left" MinWidth="160" />
-                                <TextBlock Grid.Row="1" Text="{loc:Tr 'Süre'}" VerticalAlignment="Center" Margin="0,12,16,0" />
-                                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Slider Minimum="2" Maximum="30" Value="{Binding ToastSeconds}" Width="200" IsSnapToTickEnabled="True" TickFrequency="1" />
-                                    <TextBlock Text="{Binding ToastSecondsText}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                </StackPanel>
-                                <TextBlock Grid.Row="2" Text="{loc:Tr 'Genişlik'}" VerticalAlignment="Center" Margin="0,12,16,0" />
-                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Slider Minimum="260" Maximum="520" Value="{Binding ToastWidth}" Width="200" IsSnapToTickEnabled="True" TickFrequency="10" />
-                                    <TextBlock Text="{Binding ToastWidthText}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                </StackPanel>
-                                <TextBlock Grid.Row="3" Text="{loc:Tr 'Arka plan'}" VerticalAlignment="Center" Margin="0,12,16,0" />
-                                <ItemsControl Grid.Row="3" Grid.Column="1" ItemsSource="{Binding ToastColors}" Margin="0,12,0,0">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Width="26" Height="26" Margin="0,0,6,0" Padding="0" Cursor="Hand" ToolTip="{Binding}"
-                                                    Command="{Binding DataContext.PickToastColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding}">
-                                                <Button.Template>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border CornerRadius="13" Background="{Binding}" BorderThickness="2"
-                                                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" />
-                                                    </ControlTemplate>
-                                                </Button.Template>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Grid.Row="4" Text="{loc:Tr 'Saydamlık'}" VerticalAlignment="Center" Margin="0,12,16,0" />
-                                <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Slider Minimum="40" Maximum="100" Value="{Binding ToastOpacity}" Width="200" IsSnapToTickEnabled="True" TickFrequency="5" />
-                                    <TextBlock Text="{Binding ToastOpacityText}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                </StackPanel>
-                                <TextBlock Grid.Row="5" Text="{loc:Tr 'Yazı tipi'}" VerticalAlignment="Center" Margin="0,12,16,0" />
-                                <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding ToastFonts}" SelectedItem="{Binding ToastFont}"
-                                          HorizontalAlignment="Left" MinWidth="220" Margin="0,12,0,0">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock x:Name="Name" Text="{Binding}" FontFamily="{Binding}" />
-                                            <DataTemplate.Triggers>
-                                                <DataTrigger Binding="{Binding}" Value="">
-                                                    <Setter TargetName="Name" Property="Text" Value="{loc:Tr 'Varsayılan'}" />
-                                                    <Setter TargetName="Name" Property="FontFamily" Value="Segoe UI" />
-                                                </DataTrigger>
-                                            </DataTemplate.Triggers>
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <TextBlock Grid.Row="6" Text="{loc:Tr 'Ölçek'}" VerticalAlignment="Center" Margin="0,12,16,0" />
-                                <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Slider Minimum="70" Maximum="150" Value="{Binding ToastScale}" Width="200" IsSnapToTickEnabled="True" TickFrequency="5" />
-                                    <TextBlock Text="{Binding ToastScaleText}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                </StackPanel>
-                            </Grid>
-                            <CheckBox Content="{loc:Tr 'Nadir başarımları altın kenarlıkla göster (oyuncuların %10\'undan azı)'}" IsChecked="{Binding RareHighlight}"
-                                      Margin="0,12,0,0" />
-                            </StackPanel>
-                            <ui:Button Content="{loc:Tr 'Bildirimi dene'}" Command="{Binding TestAchievementToastCommand}" Icon="{ui:SymbolIcon Alert24}"
-                                       Margin="0,14,0,0" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Ses'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Bildirimde ses çal'}" IsChecked="{Binding ToastSound}" IsEnabled="{Binding AchievementNotifications}" />
-                            <StackPanel IsEnabled="{Binding ToastSound}" Margin="0,8,0,0">
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                    <TextBlock Text="{loc:Tr 'Ses seviyesi'}" VerticalAlignment="Center" Width="150"
-                                               ToolTip="{loc:Tr 'Yalnızca seçtiğin ses dosyalarına uygulanır; Windows sesi sistem seviyesinde çalar.'}" />
-                                    <Slider Minimum="0" Maximum="100" Value="{Binding ToastVolume}" Width="200" IsSnapToTickEnabled="True" TickFrequency="5" />
-                                    <TextBlock Text="{Binding ToastVolumeText}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                    <TextBlock Text="{loc:Tr 'Ses'}" VerticalAlignment="Center" Width="150" />
-                                    <TextBlock Text="{Binding ToastSoundFileText}" VerticalAlignment="Center" MinWidth="120" TextTrimming="CharacterEllipsis" MaxWidth="200" />
-                                    <ui:Button Content="{loc:Tr 'Seç…'}" Command="{Binding PickToastSoundCommand}" Margin="10,0,0,0" />
-                                    <ui:Button Content="{loc:Tr 'Varsayılan'}" Command="{Binding ClearToastSoundCommand}" Margin="6,0,0,0" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                    <TextBlock Text="{loc:Tr 'Nadir başarım sesi'}" VerticalAlignment="Center" Width="150" />
-                                    <TextBlock Text="{Binding RareSoundFileText}" VerticalAlignment="Center" MinWidth="120" TextTrimming="CharacterEllipsis" MaxWidth="200" />
-                                    <ui:Button Content="{loc:Tr 'Seç…'}" Command="{Binding PickRareSoundCommand}" Margin="10,0,0,0" />
-                                    <ui:Button Content="{loc:Tr 'Varsayılan'}" Command="{Binding ClearRareSoundCommand}" Margin="6,0,0,0" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                    <TextBlock Text="{loc:Tr 'Tamamlanma sesi'}" VerticalAlignment="Center" Width="150" />
-                                    <TextBlock Text="{Binding CompleteSoundFileText}" VerticalAlignment="Center" MinWidth="120" TextTrimming="CharacterEllipsis" MaxWidth="200" />
-                                    <ui:Button Content="{loc:Tr 'Seç…'}" Command="{Binding PickCompleteSoundCommand}" Margin="10,0,0,0" />
-                                    <ui:Button Content="{loc:Tr 'Varsayılan'}" Command="{Binding ClearCompleteSoundCommand}" Margin="6,0,0,0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'İlerleme ve ekran görüntüsü'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Sayaçlı başarımlarda ilerleme bildirimi göster (3/30)'}" IsChecked="{Binding ProgressNotifications}"
-                                      IsEnabled="{Binding AchievementNotifications}" />
-                            <StackPanel Orientation="Horizontal" Margin="28,6,0,0" IsEnabled="{Binding ProgressNotifications}">
-                                <TextBlock Text="{loc:Tr 'İlerleme aralığı'}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                <ComboBox ItemsSource="{Binding ProgressStepNames}" SelectedIndex="{Binding ProgressStepIndex}" MinWidth="90" />
-                            </StackPanel>
-                            <CheckBox Content="{loc:Tr 'Başarım açılınca oyunun ekran görüntüsünü kaydet (Resimler\\Lancir)'}" IsChecked="{Binding AchievementScreenshot}"
-                                      Margin="0,12,0,0" IsEnabled="{Binding AchievementNotifications}" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Oyun içi liste'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Ctrl+Shift+H ile oyun içi başarım listesini aç/kapat'}" IsChecked="{Binding RecentHotkey}" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Oyun öndeyken kısayola basınca o oyunun başarımları filtre ve sıralamayla oyunun üstünde listelenir. Oyun bulunamazsa son açılanlar gösterilir.'}" />
-                            <StackPanel IsEnabled="{Binding RecentHotkey}" Margin="0,14,0,0">
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Bildirim'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Başarım açılınca bildirim göster'}" Description="{loc:Tr 'Oynarken ekranın köşesinde kısa bir bildirim çıkar.'}" IsEnabled="{Binding ReadLocalAchievements}">
+                                <ui:ToggleSwitch IsChecked="{Binding AchievementNotifications}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Bildirim stili'}" Description="{loc:Tr 'Lancir stili aşağıdaki renk ve yazı tipine uyar; diğerleri kendi renklerini kullanır.'}" IsEnabled="{Binding AchievementNotifications}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding ToastStyleNames}" SelectedIndex="{Binding ToastStyleIndex}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Konum'}" IsEnabled="{Binding AchievementNotifications}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding ToastPositionNames}" SelectedIndex="{Binding ToastPositionIndex}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Süre'}" IsEnabled="{Binding AchievementNotifications}">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{loc:Tr 'Yoğunluk'}" VerticalAlignment="Center" Width="150" />
-                                    <ComboBox ItemsSource="{Binding PanelDensityNames}" SelectedIndex="{Binding PanelDensityIndex}" MinWidth="140" />
+                                    <Slider Style="{StaticResource SettingSlider}" Minimum="2" Maximum="30" TickFrequency="1" Value="{Binding ToastSeconds}" />
+                                    <TextBlock Style="{StaticResource SettingValue}" Text="{Binding ToastSecondsText}" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                    <TextBlock Text="{loc:Tr 'Yakınlaştırma'}" VerticalAlignment="Center" Width="150" />
-                                    <Slider Minimum="80" Maximum="125" Value="{Binding PanelZoom}" Width="200" IsSnapToTickEnabled="True" TickFrequency="5" />
-                                    <TextBlock Text="{Binding PanelZoomText}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Boyut ve renk'}" Description="{loc:Tr 'Genişlik, ölçek, arka plan, saydamlık ve yazı tipi.'}" Expandable="True" IsEnabled="{Binding AchievementNotifications}">
+                                <ctrl:SettingsGroup Nested="True">
+                                    <ctrl:SettingRow Title="{loc:Tr 'Genişlik'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Slider Style="{StaticResource SettingSlider}" Minimum="260" Maximum="520" TickFrequency="10" Value="{Binding ToastWidth}" />
+                                            <TextBlock Style="{StaticResource SettingValue}" Text="{Binding ToastWidthText}" />
+                                        </StackPanel>
+                                    </ctrl:SettingRow>
+                                    <ctrl:SettingRow Title="{loc:Tr 'Ölçek'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Slider Style="{StaticResource SettingSlider}" Minimum="70" Maximum="150" TickFrequency="5" Value="{Binding ToastScale}" />
+                                            <TextBlock Style="{StaticResource SettingValue}" Text="{Binding ToastScaleText}" />
+                                        </StackPanel>
+                                    </ctrl:SettingRow>
+                                    <ctrl:SettingRow Title="{loc:Tr 'Arka plan'}">
+                                        <ItemsControl ItemsSource="{Binding ToastColors}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Width="26" Height="26" Margin="0,0,6,0" Padding="0" Cursor="Hand" ToolTip="{Binding}"
+                                                            Command="{Binding DataContext.PickToastColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border CornerRadius="13" Background="{Binding}" BorderThickness="2"
+                                                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ctrl:SettingRow>
+                                    <ctrl:SettingRow Title="{loc:Tr 'Saydamlık'}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Slider Style="{StaticResource SettingSlider}" Minimum="40" Maximum="100" TickFrequency="5" Value="{Binding ToastOpacity}" />
+                                            <TextBlock Style="{StaticResource SettingValue}" Text="{Binding ToastOpacityText}" />
+                                        </StackPanel>
+                                    </ctrl:SettingRow>
+                                    <ctrl:SettingRow Title="{loc:Tr 'Yazı tipi'}">
+                                        <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding ToastFonts}" SelectedItem="{Binding ToastFont}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock x:Name="Name" Text="{Binding}" FontFamily="{Binding}" />
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding}" Value="">
+                                                            <Setter TargetName="Name" Property="Text" Value="{loc:Tr 'Varsayılan'}" />
+                                                            <Setter TargetName="Name" Property="FontFamily" Value="Segoe UI" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </ctrl:SettingRow>
+                                </ctrl:SettingsGroup>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Nadir başarımları altın kenarlıkla göster'}" Description="{loc:Tr 'Oyuncuların %10\'undan azının açtığı başarımlar.'}" IsEnabled="{Binding AchievementNotifications}">
+                                <ui:ToggleSwitch IsChecked="{Binding RareHighlight}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Bildirimi dene'}">
+                                <ui:Button Content="{loc:Tr 'Dene'}" Icon="{ui:SymbolIcon Alert24}" Command="{Binding TestAchievementToastCommand}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Ses'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Bildirimde ses çal'}" IsEnabled="{Binding AchievementNotifications}">
+                                <ui:ToggleSwitch IsChecked="{Binding ToastSound}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Ses seviyesi'}" Description="{loc:Tr 'Yalnızca seçtiğin ses dosyalarına uygulanır; Windows sesi sistem seviyesinde çalar.'}" IsEnabled="{Binding ToastSound}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider Style="{StaticResource SettingSlider}" Minimum="0" Maximum="100" TickFrequency="5" Value="{Binding ToastVolume}" />
+                                    <TextBlock Style="{StaticResource SettingValue}" Text="{Binding ToastVolumeText}" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                    <TextBlock Text="{loc:Tr 'Panel saydamlığı'}" VerticalAlignment="Center" Width="150" />
-                                    <Slider Minimum="20" Maximum="100" Value="{Binding PanelOpacity}" Width="200" IsSnapToTickEnabled="True" TickFrequency="5" />
-                                    <TextBlock Text="{Binding PanelOpacityText}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow IsEnabled="{Binding ToastSound}" Title="{loc:Tr 'Başarım sesi'}" Description="{Binding ToastSoundFileText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Tr 'Seç…'}" Command="{Binding PickToastSoundCommand}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'Varsayılan'}" Command="{Binding ClearToastSoundCommand}" />
                                 </StackPanel>
-                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                                           Text="{loc:Tr 'Panelde arama kutusuna tıklayınca yazabilirsin (Esc temizler). Başlığından sürükleyerek taşıyabilir, satırdaki yıldızla başarımı sabitleyebilirsin.'}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Son açılan başarımlar'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <!-- tüm oyunlarda son açılanlar -->
-                            
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Henüz kayıt yok. Oynarken açılan ve elle işaretlenen başarımlar burada listelenir.'}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasRecentAchievements}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <ItemsControl ItemsSource="{Binding RecentAchievements}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Margin="0,4">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Width="36" Height="36" CornerRadius="5" Background="#22FFFFFF" Margin="0,0,10,0" ClipToBounds="True">
-                                                <Image ctrl:AsyncImage.DecodeWidth="72" ctrl:AsyncImage.CacheOnDisk="True" ctrl:AsyncImage.Source="{Binding IconUrl}"
-                                                       Stretch="UniformToFill" />
-                                            </Border>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Sorun giderme'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Başarım sorunu bildirirken kullanılır.'}" />
-                            <ui:Button Content="{loc:Tr 'Sorun bildirme paketi oluştur'}" Command="{Binding CreateAchievementReportCommand}"
-                                       Icon="{ui:SymbolIcon DocumentArrowDown24}" HorizontalAlignment="Left"
-                                       ToolTip="{loc:Tr 'Yerel başarım dosyaları, Lancir ayarları (anahtarlar hariç) ve günlük Masaüstünde tek bir zip dosyasında toplanır.'}" />
-                        </StackPanel>
-                    </Border>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow IsEnabled="{Binding ToastSound}" Title="{loc:Tr 'Nadir başarım sesi'}" Description="{Binding RareSoundFileText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Tr 'Seç…'}" Command="{Binding PickRareSoundCommand}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'Varsayılan'}" Command="{Binding ClearRareSoundCommand}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow IsEnabled="{Binding ToastSound}" Title="{loc:Tr 'Tamamlanma sesi'}" Description="{Binding CompleteSoundFileText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Tr 'Seç…'}" Command="{Binding PickCompleteSoundCommand}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'Varsayılan'}" Command="{Binding ClearCompleteSoundCommand}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'İlerleme ve ekran görüntüsü'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Sayaçlı başarımlarda ilerleme bildirimi göster'}" Description="{loc:Tr 'Örneğin 3/30.'}" IsEnabled="{Binding AchievementNotifications}">
+                                <ui:ToggleSwitch IsChecked="{Binding ProgressNotifications}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'İlerleme aralığı'}" IsEnabled="{Binding ProgressNotifications}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding ProgressStepNames}" SelectedIndex="{Binding ProgressStepIndex}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Başarım açılınca ekran görüntüsü kaydet'}" Description="{loc:Tr 'Resimler\\Lancir klasörüne kaydedilir.'}" IsEnabled="{Binding AchievementNotifications}">
+                                <ui:ToggleSwitch IsChecked="{Binding AchievementScreenshot}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Oyun içi liste'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Ctrl+Shift+H ile başarım listesini aç/kapat'}" Description="{loc:Tr 'Oyun öndeyken o oyunun başarımları oyunun üstünde listelenir.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding RecentHotkey}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Yoğunluk'}" IsEnabled="{Binding RecentHotkey}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding PanelDensityNames}" SelectedIndex="{Binding PanelDensityIndex}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Yakınlaştırma'}" IsEnabled="{Binding RecentHotkey}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider Style="{StaticResource SettingSlider}" Minimum="80" Maximum="125" TickFrequency="5" Value="{Binding PanelZoom}" />
+                                    <TextBlock Style="{StaticResource SettingValue}" Text="{Binding PanelZoomText}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Panel saydamlığı'}" Description="{loc:Tr 'Paneli başlığından sürükleyebilir, yıldızla başarım sabitleyebilirsin.'}" IsEnabled="{Binding RecentHotkey}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider Style="{StaticResource SettingSlider}" Minimum="20" Maximum="100" TickFrequency="5" Value="{Binding PanelOpacity}" />
+                                    <TextBlock Style="{StaticResource SettingValue}" Text="{Binding PanelOpacityText}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Diğer'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Son açılan başarımlar'}" Description="{loc:Tr 'Bütün oyunlardan.'}" Expandable="True">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Text="{loc:Tr 'Henüz kayıt yok. Oynarken açılan ve elle işaretlenen başarımlar burada listelenir.'}"
+                                               Visibility="{Binding HasRecentAchievements, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
+                                    <ItemsControl ItemsSource="{Binding RecentAchievements}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="36" Height="36" CornerRadius="5" Background="#22FFFFFF" Margin="0,0,10,0" ClipToBounds="True">
+                                                        <Image ctrl:AsyncImage.DecodeWidth="72" ctrl:AsyncImage.CacheOnDisk="True" ctrl:AsyncImage.Source="{Binding IconUrl}"
+                                                               Stretch="UniformToFill" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Sorun bildirme paketi'}" Description="{loc:Tr 'Başarım dosyaları, ayarlar (anahtarlar hariç) ve günlük Masaüstünde tek bir zip dosyasında toplanır.'}">
+                                <ui:Button Content="{loc:Tr 'Oluştur'}" Icon="{ui:SymbolIcon Archive24}" Command="{Binding CreateAchievementReportCommand}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
             <TabItem Header="{loc:Tr 'Kütüphane'}" Style="{StaticResource NavHeaderTab}" />
-            <TabItem Header="{loc:Tr 'Steam'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Steam hesabı'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Steam kütüphanenizdeki oyunları ve oynama sürelerinizi içe aktarmak için. Kütüphane ekranındaki indirme ikonundan içe aktarırsınız.'}" />
-
-                            <TextBlock Text="{loc:Tr 'Profil adresi veya adı'}" FontSize="12" Margin="0,0,0,4" />
-                            <ui:TextBox Text="{Binding SteamProfile, UpdateSourceTrigger=PropertyChanged}"
-                                        PlaceholderText="https://steamcommunity.com/id/kullaniciadi" Margin="0,0,0,12" />
-
-                            <TextBlock Text="Steam Web API Key" FontSize="12" Margin="0,0,0,4" />
-                            <PasswordBox x:Name="SteamKeyBox" PasswordChanged="OnSteamKeyChanged" Margin="0,0,0,4" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap">
-                                <Hyperlink NavigateUri="https://steamcommunity.com/dev/apikey" RequestNavigate="OnOpenLink">
-                                    steamcommunity.com/dev/apikey
-                                </Hyperlink>
-                                <Run Text="{loc:Tr ' adresinden ücretsiz alabilirsiniz (alan adı olarak localhost yazabilirsiniz). Anahtar bu bilgisayarda Windows hesabınıza bağlı olarak şifrelenip saklanır.'}" />
-                            </TextBlock>
-
-                            <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Steam Gizlilik Ayarları\'nda &quot;Oyun ayrıntıları&quot; Herkese açık olmalı.'}" />
-
-                            <CheckBox Content="{loc:Tr 'Açılışta Steam sürelerini güncelle'}"
-                                      IsChecked="{Binding SyncSteamPlaytimeOnStart}" Margin="0,0,0,12" />
-
-                            <StackPanel Orientation="Horizontal">
-                                <ui:Button Content="{loc:Tr 'Bağlantıyı dene'}" Command="{Binding TestSteamCommand}"
-                                           IsEnabled="{Binding CanTestSteam}" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding SteamTestMessage}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="SteamTestMessage" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
+            <TabItem Header="{loc:Tr 'Steam'}" ctrl:SettingsNav.Icon="Games24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Steam'}" Description="{loc:Tr 'Steam kütüphaneni ve oynama sürelerini içe aktarmak için.'}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Hesap'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Profil adresi veya adı'}" Description="{loc:Tr 'Steam Gizlilik Ayarları\'nda &quot;Oyun ayrıntıları&quot; herkese açık olmalı.'}" Stacked="True">
+                                <ui:TextBox Text="{Binding SteamProfile, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="https://steamcommunity.com/id/kullaniciadi" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="Steam Web API Key" Stacked="True">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Margin="0,0,0,8">
+                                        <Hyperlink NavigateUri="https://steamcommunity.com/dev/apikey" RequestNavigate="OnOpenLink">steamcommunity.com/dev/apikey</Hyperlink>
+                                        <Run Text="{loc:Tr 'adresinden ücretsiz alınır (alan adı olarak localhost yazabilirsin). Bu bilgisayarda şifrelenerek saklanır.'}" />
+                                    </TextBlock>
+                                    <PasswordBox x:Name="SteamKeyBox" PasswordChanged="OnSteamKeyChanged" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Bağlantıyı dene'}" Description="{Binding SteamTestMessage}">
+                                <ui:Button Content="{loc:Tr 'Dene'}" Command="{Binding TestSteamCommand}" IsEnabled="{Binding CanTestSteam}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Eşitleme'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Açılışta Steam sürelerini güncelle'}">
+                                <ui:ToggleSwitch IsChecked="{Binding SyncSteamPlaytimeOnStart}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                            <ui:Button Content="{loc:Tr 'Kaydet'}" Appearance="Primary" MinWidth="96" Command="{Binding SaveCommand}" />
+                            <TextBlock Text="{loc:Tr 'Kaydedildi'}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                       Visibility="{Binding IsSaved, Converter={StaticResource NullToVisibilityConverter}}" />
                         </StackPanel>
-                    </Border>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <ui:Button Grid.Column="0" Content="{loc:Tr 'Kaydet'}" Appearance="Primary" Command="{Binding SaveCommand}" />
-                        <TextBlock Grid.Column="1" Text="{loc:Tr 'Kaydedildi'}" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0">
-                            <TextBlock.Visibility>
-                                <Binding Path="IsSaved" Converter="{StaticResource NullToVisibilityConverter}" />
-                            </TextBlock.Visibility>
-                        </TextBlock>
-                    </Grid>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'Görsel kaynakları'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Kapak görseli kaynakları'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12"
-                               Margin="0,0,0,12" TextWrapping="Wrap">
-                        <Run Text="{loc:Tr 'Eşleştirmede önce Steam (anahtar gerekmez), bulunamazsa SteamGridDB, o da bulunamazsa IGDB denenir.'}" />
-                    </TextBlock>
-
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="SteamGridDB API Key" FontWeight="SemiBold" Margin="0,0,0,4" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap">
-                                <Hyperlink NavigateUri="https://www.steamgriddb.com/profile/preferences/api"
-                                           RequestNavigate="OnOpenLink">
-                                    steamgriddb.com
-                                </Hyperlink>
-                                <Run Text="{loc:Tr ' üzerinden ücretsiz alabilirsiniz.'}" />
-                            </TextBlock>
-                            <ui:TextBox Text="{Binding SteamGridDbApiKey, UpdateSourceTrigger=PropertyChanged}"
-                                        PlaceholderText="{loc:Tr 'API key\'inizi buraya yapıştırın'}" />
+            <TabItem Header="{loc:Tr 'Görsel kaynakları'}" ctrl:SettingsNav.Icon="Image24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Görsel kaynakları'}" Description="{loc:Tr 'Kapaklar önce Steam\'de aranır (anahtar gerekmez), bulunamazsa SteamGridDB\'de, o da olmazsa IGDB\'de.'}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup Title="SteamGridDB">
+                            <ctrl:SettingRow Title="API Key" Stacked="True">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Margin="0,0,0,8">
+                                        <Hyperlink NavigateUri="https://www.steamgriddb.com/profile/preferences/api" RequestNavigate="OnOpenLink">steamgriddb.com</Hyperlink>
+                                        <Run Text="{loc:Tr 'üzerinden ücretsiz alınır.'}" />
+                                    </TextBlock>
+                                    <ui:TextBox Text="{Binding SteamGridDbApiKey, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{loc:Tr 'API key\'inizi buraya yapıştırın'}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="IGDB (Twitch)">
+                            <ctrl:SettingRow Title="Client ID" Stacked="True">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Margin="0,0,0,8">
+                                        <Hyperlink NavigateUri="https://dev.twitch.tv/console/apps" RequestNavigate="OnOpenLink">dev.twitch.tv</Hyperlink>
+                                        <Run Text="{loc:Tr 'üzerinden ücretsiz bir uygulama oluşturunca Client ID ve Client Secret verilir.'}" />
+                                    </TextBlock>
+                                    <ui:TextBox Text="{Binding IgdbClientId, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Client ID" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="Client Secret" Stacked="True">
+                                <ui:TextBox Text="{Binding IgdbClientSecret, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Client Secret" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                            <ui:Button Content="{loc:Tr 'Kaydet'}" Appearance="Primary" MinWidth="96" Command="{Binding SaveCommand}" />
+                            <TextBlock Text="{loc:Tr 'Kaydedildi'}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                       Visibility="{Binding IsSaved, Converter={StaticResource NullToVisibilityConverter}}" />
                         </StackPanel>
-                    </Border>
-
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="{loc:Tr 'IGDB (Twitch) Kimlik Bilgileri'}" FontWeight="SemiBold" Margin="0,0,0,4" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap">
-                                <Hyperlink NavigateUri="https://dev.twitch.tv/console/apps"
-                                           RequestNavigate="OnOpenLink">
-                                    dev.twitch.tv
-                                </Hyperlink>
-                                <Run Text="{loc:Tr ' üzerinden ücretsiz bir uygulama oluşturup Client ID/Secret alabilirsiniz.'}" />
-                            </TextBlock>
-                            <ui:TextBox Text="{Binding IgdbClientId, UpdateSourceTrigger=PropertyChanged}"
-                                        PlaceholderText="Client ID" Margin="0,0,0,6" />
-                            <ui:TextBox Text="{Binding IgdbClientSecret, UpdateSourceTrigger=PropertyChanged}"
-                                        PlaceholderText="Client Secret" />
-                        </StackPanel>
-                    </Border>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <ui:Button Grid.Column="0" Content="{loc:Tr 'Kaydet'}" Appearance="Primary" Command="{Binding SaveCommand}" />
-                        <TextBlock Grid.Column="1" Text="{loc:Tr 'Kaydedildi'}" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0">
-                            <TextBlock.Visibility>
-                                <Binding Path="IsSaved" Converter="{StaticResource NullToVisibilityConverter}" />
-                            </TextBlock.Visibility>
-                        </TextBlock>
-                    </Grid>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'Klasör Tara'}">
-                <views:ScanReviewView ShowTitle="False" Margin="0,16,0,0"
-                                      DataContext="{Binding DataContext.ScanReviewViewModel, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <TabItem Header="{loc:Tr 'Oyun klasörleri'}" ctrl:SettingsNav.Icon="FolderOpen24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Oyun klasörleri'}" Description="{loc:Tr 'Lancir bu klasörlerde oyun arar; bulduklarını eklemeden önce sana gösterir.'}" Fill="True">
+                    <views:ScanReviewView ShowTitle="False"
+                                          DataContext="{Binding DataContext.ScanReviewViewModel, RelativeSource={RelativeSource AncestorType=Window}}" />
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'İşler'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding MatchJob}">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Hepsini eşleştir'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Eşleşmeyen oyunları Steam, SteamGridDB ve IGDB ile eşleştirir. Arka planda tek bir iş olarak çalışır ve aynı anda yalnızca bir tane çalışabilir. Yarıda kalırsa ya da yeniden başlatırsanız, son 1 saat içinde denenmiş oyunları atlayarak devam edebilir ya da baştan başlayabilirsiniz.'}" />
-                            <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,14,0,6" />
-                            <ProgressBar Minimum="0" Maximum="{Binding ProgressMax}" Value="{Binding ProgressValue, Mode=OneWay}" Height="6" Margin="0,0,0,8">
-                                <ProgressBar.Visibility>
-                                    <Binding Path="IsRunning" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </ProgressBar.Visibility>
-                            </ProgressBar>
-                            <TextBlock Text="{Binding CurrentGameText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="CurrentGameText" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                            <TextBlock Text="{Binding DetailText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="DetailText" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                                <ui:Button Content="{loc:Tr 'Başlat'}" Appearance="Primary" Command="{Binding StartCommand}" Margin="0,0,8,0" />
-                                <ui:Button Content="{loc:Tr 'İptal et'}" Command="{Binding CancelCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+            <TabItem Header="{loc:Tr 'Eşleştirme'}" ctrl:SettingsNav.Icon="Link24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Eşleştirme'}" Description="{loc:Tr 'Eşleşmeyen oyunların kapağı ve bilgileri Steam, SteamGridDB ve IGDB\'de aranır.'}" DataContext="{Binding MatchJob}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup>
+                            <ctrl:SettingRow Title="{loc:Tr 'Hepsini eşleştir'}" Description="{loc:Tr 'Arka planda çalışır. Yarıda kalırsa son 1 saatte denenmiş oyunları atlayarak devam edebilirsin.'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Tr 'Başlat'}" Command="{Binding StartCommand}" Appearance="Primary" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'İptal et'}" Command="{Binding CancelCommand}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
+                                    <ProgressBar Minimum="0" Maximum="{Binding ProgressMax}" Value="{Binding ProgressValue, Mode=OneWay}" Height="6" Margin="0,10,0,4"
+                                                 Visibility="{Binding IsRunning, Converter={StaticResource NullToVisibilityConverter}}" />
+                                    <TextBlock Style="{StaticResource SettingNote}" Text="{Binding CurrentGameText}" Visibility="{Binding CurrentGameText, Converter={StaticResource NullToVisibilityConverter}}" />
+                                    <TextBlock Style="{StaticResource SettingNote}" Text="{Binding DetailText}" Visibility="{Binding DetailText, Converter={StaticResource NullToVisibilityConverter}}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
             <TabItem Header="{loc:Tr 'Sistem'}" Style="{StaticResource NavHeaderTab}" />
-            <TabItem Header="{loc:Tr 'Performans'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Süre takibi'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Hiçbir oyun çalışmıyorken yeni başlayan bir oyun bu aralıkla aranır. Oyun çalışırken birkaç saniyede bir izlenir ve oturumun başlangıcı oyunun gerçek başlama zamanından hesaplanır; bu yüzden uzun aralık süre kaybettirmez, yalnızca başlangıcın fark edilmesini geciktirir. Daha uzun aralık daha az işlemci kullanır.'}" />
-                            <Grid Margin="0,0,0,4">
-                                <TextBlock Text="{loc:Tr 'Yeni oyun arama aralığı'}" FontSize="12" />
-                                <TextBlock Text="{Binding PlaytimeCheckText}" FontSize="12" HorizontalAlignment="Right" />
-                            </Grid>
-                            <Slider Minimum="{Binding MinCheckSeconds, Mode=OneWay}" Maximum="{Binding MaxCheckSeconds, Mode=OneWay}"
-                                    TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding PlaytimeCheckSeconds}" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Klipler (video)'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Mağaza açıklamasındaki kısa klipler Windows\'un yerleşik kodlayıcısıyla daha küçük bir boyut ve bit hızına çevrilir; klipler küçük kutularda gösterildiği için çoğunda fark görülmez, işlemci yükü de azalır. Sonuç yeterince küçük değilse orijinal kalır. Her klip bir kez işlenir (tekrar tekrar sıkıştırmak kaliteyi düşürür). Yalnızca mp4 klipler; Windows\'un çözemediği klipler olduğu gibi kalır.'}" />
-
-                            <TextBlock Text="{loc:Tr 'Saklama biçimi'}" FontSize="12" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding ClipStorageOptions}" SelectedItem="{Binding SelectedClipStorage}"
-                                      DisplayMemberPath="Label" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
-
-                            <StackPanel IsEnabled="{Binding IsClipCompressing}">
-                                <TextBlock Text="{loc:Tr 'Kalite'}" FontSize="12" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding ClipQualityOptions}" SelectedItem="{Binding SelectedClipQuality}"
-                                          DisplayMemberPath="Label" HorizontalAlignment="Stretch" />
-                            </StackPanel>
-
-                            <TextBlock Text="{Binding ClipPendingText}" FontSize="12" Margin="0,10,0,0"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-                            <ui:Button Content="{loc:Tr 'Klip optimizasyonu yap'}" Command="{Binding OptimizeClipsCommand}"
-                                       IsEnabled="{Binding CanOptimizeClips}" Margin="0,12,0,0" />
-                            <TextBlock Text="{Binding ClipOptimizeText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource SystemFillColorSuccessBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="ClipOptimizeText" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-
-                            <TextBlock Text="{loc:Tr 'Klip geçmişi (oyun bazlı)'}" FontWeight="SemiBold" Margin="0,18,0,4" />
-                            <TextBlock Text="{Binding ClipSummary}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="{loc:Tr 'Henüz küçültülmüş klip yok.'}" FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="HasClipRows" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                            <ItemsControl ItemsSource="{Binding ClipRows}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:OptimizationRow}">
-                                        <Border Padding="0,8" BorderThickness="0,0,0,1"
-                                                BorderBrush="{DynamicResource ControlElevationBorderBrush}">
-                                            <StackPanel>
-                                                <Grid>
-                                                    <TextBlock Text="{Binding Game}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,110,0" />
-                                                    <TextBlock Text="{Binding When}" FontSize="11.5" HorizontalAlignment="Right"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                </Grid>
-                                                <TextBlock Text="{Binding Last}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                <TextBlock Text="{Binding Total}" FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Text="{loc:Tr 'Bellek'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Uygulamanın bellek kullanımı seçtiğiniz sınıra gelince önbellekler boşaltılır, çöp toplama çalışır ve kullanılmayan bellek Windows\'a geri verilir. Kontrol 30 saniyede bir yapılır ve neredeyse hiç işlemci harcamaz.'}" />
-
-                            <CheckBox Content="{loc:Tr 'Belleği otomatik temizle'}" IsChecked="{Binding MemoryTrimEnabled}" />
-
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
-                                        IsEnabled="{Binding MemoryTrimEnabled}">
-                                <TextBlock Text="{loc:Tr 'Sınır (MB):'}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <ComboBox ItemsSource="{Binding MemoryLimitOptions}" SelectedItem="{Binding MemoryTrimThresholdMb}"
-                                          MinWidth="110" />
-                            </StackPanel>
-
-                            <CheckBox Content="{loc:Tr 'Pencere arka plana geçince de temizle'}"
-                                      IsChecked="{Binding MemoryTrimOnBackground}" IsEnabled="{Binding MemoryTrimEnabled}" Margin="0,12,0,0" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,4,0,0"
-                                       TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Önerilmez: Windows belleği tekrar geri yükleyeceği için işlemci kullanımı artabilir.'}" />
-
-                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                                <ui:Button Content="{loc:Tr 'Şimdi temizle'}" Command="{Binding TrimNowCommand}"
-                                           IsEnabled="{Binding CanTrimNow}" Margin="0,0,8,0" />
-                                <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding RefreshMemoryCommand}"
-                                           ToolTip="{loc:Tr 'Yenile'}" Margin="0,0,12,0" />
-                                <TextBlock Text="{Binding CurrentMemoryText}" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding TrimResultText}" FontSize="12" Margin="0,8,0,0"
-                                       Foreground="{DynamicResource SystemFillColorSuccessBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="TrimResultText" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                        </StackPanel>
-                    </Border>
-                                            <TextBlock Text="{loc:Tr 'Görseller ve disk'}" FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                                CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                            <StackPanel>
-                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                           Margin="0,0,0,12" TextWrapping="Wrap"
-                                           Text="{loc:Tr 'Steam ve görsel kaynaklarından indirilen resimler WebP biçimine çevrilerek çok daha az yer kaplar; ekranda gözle ayırt edilebilir kalite kaybı olmaz. Yeni indirilenler hemen, eskiler uygulama açıldıktan kısa süre sonra arka planda çevrilir.'}" />
-
-                                <TextBlock Text="{loc:Tr 'Saklama biçimi'}" FontSize="12" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding ImageStorageOptions}" SelectedItem="{Binding SelectedImageStorage}"
-                                          DisplayMemberPath="Label" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
-
-                                <StackPanel IsEnabled="{Binding IsCompressing}">
-                                    <TextBlock Text="{loc:Tr 'Kalite'}" FontSize="12" Margin="0,0,0,4" />
-                                    <ComboBox ItemsSource="{Binding ImageQualityOptions}" SelectedItem="{Binding SelectedImageQuality}"
-                                              DisplayMemberPath="Label" HorizontalAlignment="Stretch" />
-                                </StackPanel>
-
-                                <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,8,0,0"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Tr 'Orijinali silmek en çok yer kazandırır. Sonradan kaliteyi değiştirmek isterseniz aşağıdaki &quot;Orijinalleri yeniden indir&quot; ile Steam görsellerinin orijinallerini geri alabilirsiniz (kapak ve arka plan için oyunu Üst veri getir ile yeniden eşleştirin). Orijinali saklarsanız kopyalar ayrı bir klasörde durur ve yer kazancı olmaz.'}" />
-
-                                <TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}" FontSize="12" Margin="0,8,0,0"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Tr 'Görsel ayarı değişti: mevcut görseller bir sonraki açılışta dönüştürülür. Hemen uygulamak için aşağıdaki düğmeyi kullanın.'}">
-                                    <TextBlock.Visibility>
-                                        <Binding Path="IsImageChangePending" Converter="{StaticResource NullToVisibilityConverter}" />
-                                    </TextBlock.Visibility>
-                                </TextBlock>
-
-                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                                    <ui:Button Content="{loc:Tr 'Kalite optimizasyonu yap'}" Command="{Binding OptimizeNowCommand}"
-                                               IsEnabled="{Binding CanOptimizeNow}" Margin="0,0,8,0" />
-                                    <ui:Button Content="{loc:Tr 'Orijinaller klasörünü aç'}" Command="{Binding OpenOriginalsFolderCommand}" />
-                                </StackPanel>
-
-                                <TextBlock Text="{loc:Tr 'Orijinaller'}" FontWeight="SemiBold" Margin="0,16,0,4" />
+            <TabItem Header="{loc:Tr 'Bellek ve depolama'}" ctrl:SettingsNav.Icon="Storage24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Bellek ve depolama'}" Description="{loc:Tr 'Lancir\'ın ne kadar bellek ve disk kullanacağı.'}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Bellek'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Belleği otomatik temizle'}" Description="{loc:Tr 'Kullanım sınıra gelince önbellekler boşaltılır ve boş bellek Windows\'a geri verilir.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding MemoryTrimEnabled}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Sınır (MB)'}" IsEnabled="{Binding MemoryTrimEnabled}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding MemoryLimitOptions}" SelectedItem="{Binding MemoryTrimThresholdMb}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Pencere arka plana geçince de temizle'}" Description="{loc:Tr 'Önerilmez: Windows belleği tekrar yükleyeceği için işlemci kullanımı artabilir.'}" IsEnabled="{Binding MemoryTrimEnabled}">
+                                <ui:ToggleSwitch IsChecked="{Binding MemoryTrimOnBackground}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Şu anki kullanım'}" Description="{Binding CurrentMemoryText}">
                                 <StackPanel Orientation="Horizontal">
-                                    <ui:Button Content="{loc:Tr 'Orijinalleri yeniden indir'}" Command="{Binding RedownloadOriginalsCommand}"
-                                               IsEnabled="{Binding CanManageOriginals}" Margin="0,0,8,0" />
-                                    <ui:Button Content="{loc:Tr 'Orijinallerden yeniden sıkıştır'}" Command="{Binding RecompressFromOriginalsCommand}"
-                                               IsEnabled="{Binding CanManageOriginals}" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding RefreshMemoryCommand}" ToolTip="{loc:Tr 'Yenile'}" AutomationProperties.Name="{loc:Tr 'Yenile'}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'Şimdi temizle'}" Command="{Binding TrimNowCommand}" IsEnabled="{Binding CanTrimNow}" />
                                 </StackPanel>
-                                <ui:Button Content="{loc:Tr 'Tüm verileri orijinaliyle değiştir'}" Command="{Binding RestoreAllOriginalsCommand}"
-                                           IsEnabled="{Binding CanManageOriginals}" Appearance="Primary" Margin="0,8,0,0" />
-                                <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,6,0,0"
-                                           TextWrapping="Wrap"
-                                           Text="{loc:Tr 'Görseller, klipler, kapaklar ve arka planların hepsini sıkıştırılmamış orijinaliyle değiştirir: saklanan orijinaller geri taşınır, kalanlar yeniden indirilir (disk kullanımı artar). Sonra sıkıştırma kapatılır.'}" />
-                                <TextBlock Text="{Binding OriginalsText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource SystemFillColorSuccessBrush}">
-                                    <TextBlock.Visibility>
-                                        <Binding Path="OriginalsText" Converter="{StaticResource NullToVisibilityConverter}" />
-                                    </TextBlock.Visibility>
-                                </TextBlock>
-                                <TextBlock Text="{Binding OptimizeText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource SystemFillColorSuccessBrush}">
-                                    <TextBlock.Visibility>
-                                        <Binding Path="OptimizeText" Converter="{StaticResource NullToVisibilityConverter}" />
-                                    </TextBlock.Visibility>
-                                </TextBlock>
-                                <TextBlock Text="{Binding CacheUsageText}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-
-                                <TextBlock Text="{loc:Tr 'Optimizasyon geçmişi (oyun bazlı)'}" FontWeight="SemiBold" Margin="0,18,0,4" />
-                                <TextBlock Text="{Binding OptimizationSummary}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{loc:Tr 'Henüz sıkıştırılmış görsel yok.'}" FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}">
-                                    <TextBlock.Visibility>
-                                        <Binding Path="HasOptimizationRows" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
-                                    </TextBlock.Visibility>
-                                </TextBlock>
-                                <ItemsControl ItemsSource="{Binding OptimizationRows}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:OptimizationRow}">
-                                            <Border Padding="0,8" BorderThickness="0,0,0,1"
-                                                    BorderBrush="{DynamicResource ControlElevationBorderBrush}">
-                                                <StackPanel>
-                                                    <Grid>
-                                                        <TextBlock Text="{Binding Game}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,110,0" />
-                                                        <TextBlock Text="{Binding When}" FontSize="11.5" HorizontalAlignment="Right"
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding TrimResultText, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SettingNote}" Text="{Binding TrimResultText}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Görsel dosyaları'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Saklama biçimi'}" Description="{loc:Tr 'Sıkıştırılan görseller çok daha az yer kaplar, fark gözle görülmez.'}">
+                                <ComboBox Style="{StaticResource SettingCombo}" Width="300" ItemsSource="{Binding ImageStorageOptions}" SelectedItem="{Binding SelectedImageStorage}" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Kalite'}" IsEnabled="{Binding IsCompressing}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding ImageQualityOptions}" SelectedItem="{Binding SelectedImageQuality}" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Var olan görsellere uygula'}" Description="{Binding CacheUsageText}">
+                                <ui:Button Content="{loc:Tr 'Şimdi uygula'}" Command="{Binding OptimizeNowCommand}" IsEnabled="{Binding CanOptimizeNow}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding IsImageChangePending, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SettingNote}" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                           Text="{loc:Tr 'Görsel ayarı değişti: mevcut görseller bir sonraki açılışta dönüştürülür. Hemen dönüştürmek için &quot;Şimdi uygula&quot;ya bas.'}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding OptimizeText, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SettingNote}" Text="{Binding OptimizeText}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Orijinaller'}" Description="{loc:Tr 'Sıkıştırılmamış hâline dönmek ya da kaliteyi baştan seçmek için.'}" Expandable="True">
+                                <ctrl:SettingsGroup Nested="True">
+                                    <ctrl:SettingRow Title="{loc:Tr 'Orijinalleri yeniden indir'}" Description="{loc:Tr 'Steam görsellerinin sıkıştırılmamış hâli geri alınır.'}">
+                                        <ui:Button Content="{loc:Tr 'İndir'}" Command="{Binding RedownloadOriginalsCommand}" IsEnabled="{Binding CanManageOriginals}" />
+                                    </ctrl:SettingRow>
+                                    <ctrl:SettingRow Title="{loc:Tr 'Orijinallerden yeniden sıkıştır'}" Description="{loc:Tr 'Kaliteyi değiştirdiysen kullan.'}">
+                                        <ui:Button Content="{loc:Tr 'Sıkıştır'}" Command="{Binding RecompressFromOriginalsCommand}" IsEnabled="{Binding CanManageOriginals}" />
+                                    </ctrl:SettingRow>
+                                    <ctrl:SettingRow Title="{loc:Tr 'Tüm verileri orijinaliyle değiştir'}" Description="{loc:Tr 'Görseller, klipler ve kapaklar sıkıştırılmamış hâline döner, disk kullanımı artar ve sıkıştırma kapatılır.'}">
+                                        <ui:Button Content="{loc:Tr 'Değiştir'}" Command="{Binding RestoreAllOriginalsCommand}" IsEnabled="{Binding CanManageOriginals}" />
+                                    </ctrl:SettingRow>
+                                    <ctrl:SettingRow Title="{loc:Tr 'Orijinaller klasörü'}">
+                                        <ui:Button Content="{loc:Tr 'Klasörü aç'}" Command="{Binding OpenOriginalsFolderCommand}" />
+                                    </ctrl:SettingRow>
+                                </ctrl:SettingsGroup>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding OriginalsText, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SettingNote}" Text="{Binding OriginalsText}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Optimizasyon geçmişi'}" Description="{Binding OptimizationSummary}" Expandable="True">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Text="{loc:Tr 'Henüz sıkıştırılmış görsel yok.'}"
+                                               Visibility="{Binding HasOptimizationRows, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
+                                    <ItemsControl ItemsSource="{Binding OptimizationRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:OptimizationRow}">
+                                                <Border Padding="0,8" BorderThickness="0,0,0,1"
+                                                        BorderBrush="{DynamicResource ControlElevationBorderBrush}">
+                                                    <StackPanel>
+                                                        <Grid>
+                                                            <TextBlock Text="{Binding Game}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,110,0" />
+                                                            <TextBlock Text="{Binding When}" FontSize="11.5" HorizontalAlignment="Right"
+                                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Last}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                        <TextBlock Text="{Binding Total}" FontSize="12" TextWrapping="Wrap"
                                                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                    </Grid>
-                                                    <TextBlock Text="{Binding Last}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                    <TextBlock Text="{Binding Total}" FontSize="12" TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Klipler (video)'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Saklama biçimi'}" Description="{loc:Tr 'Mağaza klipleri küçültülür. Her klip bir kez işlenir; küçülmeyen klip olduğu gibi kalır.'}">
+                                <ComboBox Style="{StaticResource SettingCombo}" Width="300" ItemsSource="{Binding ClipStorageOptions}" SelectedItem="{Binding SelectedClipStorage}" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Kalite'}" IsEnabled="{Binding IsClipCompressing}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding ClipQualityOptions}" SelectedItem="{Binding SelectedClipQuality}" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Var olan kliplere uygula'}" Description="{Binding ClipPendingText}">
+                                <ui:Button Content="{loc:Tr 'Şimdi uygula'}" Command="{Binding OptimizeClipsCommand}" IsEnabled="{Binding CanOptimizeClips}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding ClipOptimizeText, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SettingNote}" Text="{Binding ClipOptimizeText}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Klip geçmişi'}" Description="{Binding ClipSummary}" Expandable="True">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Text="{loc:Tr 'Henüz küçültülmüş klip yok.'}"
+                                               Visibility="{Binding HasClipRows, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
+                                    <ItemsControl ItemsSource="{Binding ClipRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:OptimizationRow}">
+                                                <Border Padding="0,8" BorderThickness="0,0,0,1"
+                                                        BorderBrush="{DynamicResource ControlElevationBorderBrush}">
+                                                    <StackPanel>
+                                                        <Grid>
+                                                            <TextBlock Text="{Binding Game}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,110,0" />
+                                                            <TextBlock Text="{Binding When}" FontSize="11.5" HorizontalAlignment="Right"
+                                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Last}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                        <TextBlock Text="{Binding Total}" FontSize="12" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'Performans İzleme'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Performans İzleme'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <CheckBox Content="{loc:Tr 'Performans izlemeyi etkinleştir'}"
-                                      IsChecked="{Binding PerformanceMonitoringEnabled}" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
-                                       Margin="0,6,0,0" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Oyun çalışırken CPU, RAM, GPU kullanımı ve sıcaklık verileri toplanır ve veritabanına kaydedilir.'}" />
-
-                            <CheckBox Content="{loc:Tr 'Performans overlayini göster (ekran köşesinde canlı metrik)'}"
-                                      IsChecked="{Binding PerformanceOverlayEnabled}" Margin="0,12,0,0" />
-                            <StackPanel IsEnabled="{Binding PerformanceOverlayEnabled}" Margin="0,8,0,0">
-                                <TextBlock Text="{loc:Tr 'Konum'}" FontSize="12" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding PerformanceOverlayPositionOptions}"
-                                          SelectedValue="{Binding SelectedPerformanceOverlayPositionIndex}"
-                                          SelectedValuePath="Value" DisplayMemberPath="Label"
-                                          HorizontalAlignment="Stretch" Margin="0,0,0,12" />
-
-                                <TextBlock Text="{loc:Tr 'Şeffaflık'}" FontSize="12" Margin="0,0,0,4" />
-                                <Slider Minimum="0.4" Maximum="1.0" TickFrequency="0.1" IsSnapToTickEnabled="True"
-                                        Value="{Binding PerformanceOverlayOpacity}" Margin="0,0,0,12" />
-
-                                <TextBlock Text="{loc:Tr 'Ölçek'}" FontSize="12" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding PerformanceOverlayScaleOptions}"
-                                          SelectedIndex="{Binding SelectedPerformanceOverlayScaleIndex}"
-                                          DisplayMemberPath="Label" HorizontalAlignment="Stretch" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+            <TabItem Header="{loc:Tr 'Performans göstergesi'}" ctrl:SettingsNav.Icon="Gauge24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Performans göstergesi'}" Description="{loc:Tr 'Oynarken işlemci, bellek, ekran kartı ve sıcaklık.'}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup>
+                            <ctrl:SettingRow Title="{loc:Tr 'Performansı kaydet'}" Description="{loc:Tr 'Oyun çalışırken CPU, RAM, GPU kullanımı ve sıcaklık toplanır.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding PerformanceMonitoringEnabled}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Ekrandaki gösterge'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Göstergeyi göster'}" Description="{loc:Tr 'Ekranın köşesinde canlı değerler durur.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding PerformanceOverlayEnabled}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Konum'}" IsEnabled="{Binding PerformanceOverlayEnabled}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding PerformanceOverlayPositionOptions}" SelectedValue="{Binding SelectedPerformanceOverlayPositionIndex}" SelectedValuePath="Value" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Ölçek'}" IsEnabled="{Binding PerformanceOverlayEnabled}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding PerformanceOverlayScaleOptions}" SelectedIndex="{Binding SelectedPerformanceOverlayScaleIndex}" DisplayMemberPath="Label" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Şeffaflık'}" IsEnabled="{Binding PerformanceOverlayEnabled}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider Style="{StaticResource SettingSlider}" Minimum="0.4" Maximum="1.0" TickFrequency="0.1" Value="{Binding PerformanceOverlayOpacity}" />
+                                    <TextBlock Style="{StaticResource SettingValue}" Text="{Binding PerformanceOverlayOpacity, StringFormat={}{0:P0}}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'Yedekleme'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Backup}">
-                    <ctrl:ColumnFlowPanel Margin="0,16,0,16">
-                    <TextBlock Text="{loc:Tr 'Otomatik yedekleme'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Kütüphane, ayarlar ve görseller tek bir zip dosyasında yedeklenir. Yedekler her gece 00:00\'da alınır; o saatte Lancir kapalıysa bir sonraki açılışta alınır. Oyun çalışırken yedek alınmaz, oyun bitince alınır. Steam anahtarı şifreli kalır ve yalnızca bu Windows hesabında açılır.'}" />
-                            <CheckBox Content="{loc:Tr 'Günlük'}" IsChecked="{Binding DailyEnabled}" />
-                            <CheckBox Content="{loc:Tr 'Haftalık'}" IsChecked="{Binding WeeklyEnabled}" />
-                            <CheckBox Content="{loc:Tr 'Aylık'}" IsChecked="{Binding MonthlyEnabled}" />
-                            <Grid Margin="0,10,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="90" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{loc:Tr 'Tutulacak yedek sayısı (her tür için)'}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
-                                <ComboBox Grid.Column="1" ItemsSource="{Binding KeepOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                          SelectedValue="{Binding KeepCount}" HorizontalAlignment="Stretch" />
-                            </Grid>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Yeni bir yedek alındığında, her türün bu sayıdan eski yedekleri silinir. Elle aldığınız yedekler silinmez.'}" />
-                            <CheckBox Content="{loc:Tr 'Görselleri ve kapakları da yedekle (daha büyük)'}" IsChecked="{Binding IncludeMedia}" Margin="0,8,0,0" />
-                            <TextBlock Text="{loc:Tr 'Yedek klasörü'}" FontSize="12" Margin="0,12,0,4" />
-                            <TextBlock Text="{Binding FolderText}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" />
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <ui:Button Content="{loc:Tr 'Klasörü seç…'}" Command="{Binding ChooseFolderCommand}" Margin="0,0,8,0" />
-                                <ui:Button Content="{loc:Tr 'Klasörü aç'}" Command="{Binding OpenFolderCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Text="{loc:Tr 'Yedekle ve geri yükle'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:Button Content="{loc:Tr 'Şimdi yedekle'}" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary"
-                                           Command="{Binding BackupNowCommand}" Margin="0,0,8,0" />
-                                <ui:Button Content="{loc:Tr 'Yedek yükle…'}" Icon="{ui:SymbolIcon ArrowUpload24}"
-                                           Command="{Binding RestoreFromFileCommand}"
-                                           ToolTip="{loc:Tr 'Bir yedek zip dosyası seçip geri yükler'}" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding Status}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="Status" Converter="{StaticResource NullToVisibilityConverter}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Text="{loc:Tr 'Yedekler'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Text="{loc:Tr 'Henüz yedek yok.'}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="Items.Count" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                            <ItemsControl ItemsSource="{Binding Items}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Margin="0,0,0,10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock FontWeight="SemiBold" FontSize="13">
-                                                    <Run Text="{Binding KindText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding DateText, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <TextBlock Text="{Binding SizeText}" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                            </StackPanel>
-                                            <ui:Button Grid.Column="1" Content="{loc:Tr 'Geri yükle'}" Margin="8,0,6,0" Padding="10,4" FontSize="12"
-                                                       Command="{Binding DataContext.RestoreItemCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-                                                       CommandParameter="{Binding}" />
-                                            <ui:Button Grid.Column="2" Icon="{ui:SymbolIcon Delete24}" Padding="8,4" ToolTip="{loc:Tr 'Sil'}"
-                                                       Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-                                                       CommandParameter="{Binding}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                    </ctrl:ColumnFlowPanel>
-                </ScrollViewer>
+            <TabItem Header="{loc:Tr 'Yedekleme'}" ctrl:SettingsNav.Icon="CloudArchive24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Yedekleme'}" Description="{loc:Tr 'Kütüphane, ayarlar ve görseller tek bir zip dosyasında saklanır.'}" DataContext="{Binding Backup}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup>
+                            <ctrl:SettingRow Title="{loc:Tr 'Elle yedekle'}" Description="{loc:Tr 'Elle aldığın yedekler kendiliğinden silinmez.'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Tr 'Şimdi yedekle'}" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding BackupNowCommand}" Appearance="Primary" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'Yedek yükle…'}" Icon="{ui:SymbolIcon ArrowUpload24}" Command="{Binding RestoreFromFileCommand}" ToolTip="{loc:Tr 'Bir yedek zip dosyası seçip geri yükler'}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding Status, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SettingNote}" Text="{Binding Status}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Otomatik yedekleme'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Sıklık'}" Description="{loc:Tr 'Gece 00:00\'da alınır. Lancir kapalıysa ya da oyun çalışıyorsa sonraki uygun anda alınır.'}" Stacked="True">
+                                <WrapPanel>
+                                    <CheckBox Content="{loc:Tr 'Günlük'}" IsChecked="{Binding DailyEnabled}" Margin="0,0,16,0" />
+                                    <CheckBox Content="{loc:Tr 'Haftalık'}" IsChecked="{Binding WeeklyEnabled}" Margin="0,0,16,0" />
+                                    <CheckBox Content="{loc:Tr 'Aylık'}" IsChecked="{Binding MonthlyEnabled}" Margin="0,0,16,0" />
+                                </WrapPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Tutulacak yedek sayısı'}" Description="{loc:Tr 'Her tür için ayrı; daha eskileri silinir.'}">
+                                <ComboBox Style="{StaticResource SettingCombo}" ItemsSource="{Binding KeepOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding KeepCount}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Görselleri ve kapakları da yedekle'}" Description="{loc:Tr 'Yedek dosyası büyür.'}">
+                                <ui:ToggleSwitch IsChecked="{Binding IncludeMedia}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Yedek klasörü'}" Description="{Binding FolderText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Tr 'Klasörü seç…'}" Command="{Binding ChooseFolderCommand}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'Klasörü aç'}" Command="{Binding OpenFolderCommand}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Yedekler'}">
+                            <ctrl:SettingRow>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Text="{loc:Tr 'Henüz yedek yok.'}"
+                                               Visibility="{Binding Items.Count, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock FontWeight="SemiBold" FontSize="13">
+                                                            <Run Text="{Binding KindText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding DateText, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding SizeText}" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                    </StackPanel>
+                                                    <ui:Button Grid.Column="1" Content="{loc:Tr 'Geri yükle'}" Margin="8,0,6,0" Padding="10,4" FontSize="12"
+                                                               Command="{Binding DataContext.RestoreItemCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                               CommandParameter="{Binding}" />
+                                                    <ui:Button Grid.Column="2" Icon="{ui:SymbolIcon Delete24}" Padding="8,4" ToolTip="{loc:Tr 'Sil'}"
+                                                               Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                               CommandParameter="{Binding}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                    </StackPanel>
+                </ctrl:SettingsPage>
             </TabItem>
             <TabItem Header="{loc:Tr 'Gelişmiş'}" Style="{StaticResource NavHeaderTab}" />
-            <TabItem Header="{loc:Tr 'Güncelleme'}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Update}">
-                    <StackPanel Margin="0,16,0,16" MaxWidth="720" HorizontalAlignment="Left">
-                    <TextBlock Text="{loc:Tr 'Sürüm güncelleme'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock FontSize="13">
-                                <Run Text="{loc:Tr 'Kullanılan sürüm:'}" /><Run Text=" " /><Run Text="{Binding CurrentVersionText, Mode=OneWay}" FontWeight="SemiBold" />
-                            </TextBlock>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,6,0,10" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Yeni sürümler GitHub (ezeraiser/Lancir) üzerinden denetlenir. Kurulumda paket indirilir, Lancir kapanır, dosyalar değiştirilir ve uygulama yeniden açılır. Ayarlar ve kütüphane korunur.'}" />
-                            <CheckBox Content="{loc:Tr 'Açılışta güncellemeleri denetle'}" IsChecked="{Binding CheckOnStart}" />
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                <ui:Button Content="{loc:Tr 'Güncellemeleri denetle'}" Icon="{ui:SymbolIcon ArrowSync24}"
-                                           Command="{Binding CheckCommand}" Margin="0,0,8,0" />
-                                <ui:Button Content="{loc:Tr 'İndir ve kur'}" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary"
-                                           Command="{Binding InstallCommand}" Margin="0,0,8,0" />
-                                <ui:Button Content="{loc:Tr 'Sürüm sayfasını aç'}" Command="{Binding OpenReleasePageCommand}" />
-                            </StackPanel>
-                            <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" Margin="0,12,0,0"
-                                         Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <TextBlock Text="{Binding Status}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="{Binding ReleaseNotes}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12" />
-                        </StackPanel>
-                    </Border>
+            <TabItem Header="{loc:Tr 'Güncelleme'}" ctrl:SettingsNav.Icon="ArrowSync24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Güncelleme'}" Description="{loc:Tr 'Yeni sürümler GitHub\'dan (ezeraiser/Lancir) denetlenir. Ayarların ve kütüphanen korunur.'}" DataContext="{Binding Update}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup>
+                            <ctrl:SettingRow Title="{loc:Tr 'Kullanılan sürüm'}" Description="{Binding CurrentVersionText}">
+                                <WrapPanel>
+                                    <ui:Button Content="{loc:Tr 'Güncellemeleri denetle'}" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding CheckCommand}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'İndir ve kur'}" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding InstallCommand}" Appearance="Primary" />
+                                </WrapPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Visibility="{Binding Status, Converter={StaticResource NullToVisibilityConverter}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+                                    <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" Margin="0,10,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <TextBlock Text="{Binding ReleaseNotes}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12" Visibility="{Binding ReleaseNotes, Converter={StaticResource NullToVisibilityConverter}}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Açılışta güncellemeleri denetle'}">
+                                <ui:ToggleSwitch IsChecked="{Binding CheckOnStart}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Title="{loc:Tr 'Sürüm notları'}" Description="{loc:Tr 'Bütün sürümler ve değişiklikler GitHub\'da.'}">
+                                <ui:Button Content="{loc:Tr 'Sürüm sayfasını aç'}" Icon="{ui:SymbolIcon Open24}" Command="{Binding OpenReleasePageCommand}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
                     </StackPanel>
-                </ScrollViewer>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="OptiScaler">
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
-                              DataContext="{Binding DataContext.OptiScalerPackages, RelativeSource={RelativeSource AncestorType=Window}}">
-                    <StackPanel Margin="0,16,0,16" MaxWidth="720" HorizontalAlignment="Left">
-                    <TextBlock Text="{loc:Tr 'Ortak klasör'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Text="{Binding SharedFolder, TargetNullValue={loc:Tr 'Ortak klasör seçilmedi.'}}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,6,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'OptiScaler\'ın büyük dosyaları tek yerde durur; oyunlarda yalnızca dxgi.dll ve oyunun kendi ayarları kalır.'}" />
-                            <WrapPanel>
-                                <ui:Button Content="{loc:Tr 'Klasör seç…'}" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding ChooseSharedFolderCommand}" Margin="0,0,8,0" />
-                                <ui:Button Content="{loc:Tr 'Klasörü aç'}" Command="{Binding OpenSharedFolderCommand}" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Paket'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Text="{loc:Tr 'Kurulumda kullanılacak paket'}" FontSize="12" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding Packages}" SelectedItem="{Binding SelectedPackage}" DisplayMemberPath="Label"
-                                      IsEnabled="{Binding HasPackage}" HorizontalAlignment="Stretch" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,6,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'İndirilen paketler ortak klasörde saklanır; eskisini seçip oyunları ona döndürebilirsin.'}" />
-                            <WrapPanel>
-                                <ui:Button Content="{loc:Tr 'Güncellemeleri denetle'}" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding CheckCommand}" Margin="0,0,8,8" />
-                                <ui:Button Content="{loc:Tr 'Paketi indir'}" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary" Command="{Binding DownloadCommand}" Margin="0,0,8,8" />
-                                <ui:Button Content="{loc:Tr 'Klasörden paket seç…'}" Command="{Binding ChoosePackageCommand}" Margin="0,0,0,8" />
-                            </WrapPanel>
-                            <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" Margin="0,4,0,0"
-                                         Visibility="{Binding IsBusy, Converter={StaticResource NullToVisibilityConverter}}" />
-                            <TextBlock Text="{Binding Status}" Margin="0,6,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Visibility="{Binding Status, Converter={StaticResource NullToVisibilityConverter}}" />
-                            <TextBlock Text="{Binding ReleaseNotes}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12"
-                                       Visibility="{Binding ReleaseNotes, Converter={StaticResource NullToVisibilityConverter}}" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'Oyunlar'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Text="{loc:Tr 'Ortak klasörü kullanan oyun yok. Kurmak için kütüphanede oyunu seç ve OptiScaler sekmesini aç.'}" FontSize="12"
-                                       TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Visibility="{Binding HasGames, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
-                            <ItemsControl ItemsSource="{Binding Games}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Margin="0,0,0,10" ToolTip="{Binding Folder}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                                                    <Run Text="{Binding VersionText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding StateText, Mode=OneWay}" />
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <ui:Button Grid.Column="1" Content="{Binding ActionText}" Margin="8,0,0,0" Padding="10,4" FontSize="12"
-                                                       Visibility="{Binding CanInstall, Converter={StaticResource NullToVisibilityConverter}}"
-                                                       Command="{Binding DataContext.InstallRowCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-                                                       CommandParameter="{Binding}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{loc:Tr 'GitHub erişim anahtarı'}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
-                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
-                        <StackPanel>
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap">
-                                <Run Text="{loc:Tr 'Paket deposu özel olduğu için gerekir. Yalnızca o depoyu seç ve yalnızca Contents: Read-only izni ver:'}" />
-                                <Hyperlink NavigateUri="https://github.com/settings/personal-access-tokens/new" RequestNavigate="OnOpenLink">github.com/settings/personal-access-tokens</Hyperlink>
-                            </TextBlock>
-                            <StackPanel Visibility="{Binding HasToken, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}">
-                                <PasswordBox x:Name="GitHubTokenBox" Margin="0,0,0,8" />
-                                <ui:Button Content="{loc:Tr 'Kaydet'}" Appearance="Primary" Click="OnSaveGitHubToken" />
-                            </StackPanel>
-                            <DockPanel Visibility="{Binding HasToken, Converter={StaticResource NullToVisibilityConverter}}">
-                                <ui:Button DockPanel.Dock="Right" Content="{loc:Tr 'Sil'}" Command="{Binding ClearTokenCommand}" />
-                                <TextBlock Text="{loc:Tr 'Kayıtlı; bu bilgisayarda Windows hesabına bağlı olarak şifrelenir.'}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            </DockPanel>
-                        </StackPanel>
-                    </Border>
+            <TabItem Header="OptiScaler" ctrl:SettingsNav.Icon="TopSpeed24">
+                <ctrl:SettingsPage Title="OptiScaler" Description="{loc:Tr 'OptiScaler paketini güncelle ve oyunlara kur.'}" DataContext="{Binding DataContext.OptiScalerPackages, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <StackPanel>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Ortak klasör'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Klasör'}" Description="{Binding SharedFolder, TargetNullValue={loc:Tr 'Ortak klasör seçilmedi.'}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Content="{loc:Tr 'Klasör seç…'}" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding ChooseSharedFolderCommand}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{loc:Tr 'Klasörü aç'}" Command="{Binding OpenSharedFolderCommand}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow>
+                                <TextBlock Style="{StaticResource SettingNote}"
+                                           Text="{loc:Tr 'OptiScaler\'ın büyük dosyaları tek yerde durur; oyunlarda yalnızca dxgi.dll ve oyunun kendi ayarları kalır.'}" />
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Paket'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Kurulumda kullanılacak paket'}" Description="{loc:Tr 'İndirilen paketler ortak klasörde saklanır; eskisini seçip oyunları ona döndürebilirsin.'}" Stacked="True">
+                                <ComboBox ItemsSource="{Binding Packages}" SelectedItem="{Binding SelectedPackage}" DisplayMemberPath="Label" IsEnabled="{Binding HasPackage}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow>
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <ui:Button Content="{loc:Tr 'Güncellemeleri denetle'}" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding CheckCommand}" Margin="0,0,8,8" />
+                                        <ui:Button Content="{loc:Tr 'Paketi indir'}" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding DownloadCommand}" Appearance="Primary" Margin="0,0,8,8" />
+                                        <ui:Button Content="{loc:Tr 'Klasörden paket seç…'}" Command="{Binding ChoosePackageCommand}" Margin="0,0,0,8" />
+                                    </WrapPanel>
+                                    <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" Margin="0,4,0,4" Visibility="{Binding IsBusy, Converter={StaticResource NullToVisibilityConverter}}" />
+                                    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Visibility="{Binding Status, Converter={StaticResource NullToVisibilityConverter}}" />
+                                    <TextBlock Text="{Binding ReleaseNotes}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12" Visibility="{Binding ReleaseNotes, Converter={StaticResource NullToVisibilityConverter}}" />
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'Oyunlar'}">
+                            <ctrl:SettingRow>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Text="{loc:Tr 'Ortak klasörü kullanan oyun yok. Kurmak için kütüphanede oyunu seç ve OptiScaler sekmesini aç.'}"
+                                               Visibility="{Binding HasGames, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
+                                    <ItemsControl ItemsSource="{Binding Games}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,10" ToolTip="{Binding Folder}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                                            <Run Text="{Binding VersionText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding StateText, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <ui:Button Grid.Column="1" Content="{Binding ActionText}" Margin="8,0,0,0" Padding="10,4" FontSize="12"
+                                                               Visibility="{Binding CanInstall, Converter={StaticResource NullToVisibilityConverter}}"
+                                                               Command="{Binding DataContext.InstallRowCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                               CommandParameter="{Binding}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
+                        <ctrl:SettingsGroup Title="{loc:Tr 'GitHub erişim anahtarı'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Anahtar'}" Stacked="True">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingNote}" Margin="0,0,0,8">
+                                        <Run Text="{loc:Tr 'Paket deposu özel olduğu için gerekir. Yalnızca o depoyu seç ve yalnızca Contents: Read-only izni ver:'}" />
+                                        <Hyperlink NavigateUri="https://github.com/settings/personal-access-tokens/new" RequestNavigate="OnOpenLink">github.com/settings/personal-access-tokens</Hyperlink>
+                                    </TextBlock>
+                                    <DockPanel Visibility="{Binding HasToken, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}">
+                                        <ui:Button DockPanel.Dock="Right" Content="{loc:Tr 'Kaydet'}" Appearance="Primary" Margin="8,0,0,0" Click="OnSaveGitHubToken" />
+                                        <PasswordBox x:Name="GitHubTokenBox" />
+                                    </DockPanel>
+                                    <DockPanel Visibility="{Binding HasToken, Converter={StaticResource NullToVisibilityConverter}}">
+                                        <ui:Button Content="{loc:Tr 'Sil'}" Command="{Binding ClearTokenCommand}" DockPanel.Dock="Right" />
+                                        <TextBlock Text="{loc:Tr 'Kayıtlı; bu bilgisayarda Windows hesabına bağlı olarak şifrelenir.'}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </ctrl:SettingRow>
+                        </ctrl:SettingsGroup>
                     </StackPanel>
-                </ScrollViewer>
+                </ctrl:SettingsPage>
             </TabItem>
-            <TabItem Header="{loc:Tr 'Debug Konsol'}">
-                <views:DebugConsoleView ShowTitle="False" Margin="0,16,0,0"
-                                        DataContext="{Binding DataContext.DebugConsoleViewModel, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <TabItem Header="{loc:Tr 'Uygulama günlüğü'}" ctrl:SettingsNav.Icon="DocumentText24">
+                <ctrl:SettingsPage Title="{loc:Tr 'Uygulama günlüğü'}" Description="{loc:Tr 'Lancir\'ın yaptıklarının kaydı; sorun ararken işe yarar.'}" Fill="True">
+                    <views:DebugConsoleView ShowTitle="False"
+                                            DataContext="{Binding DataContext.DebugConsoleViewModel, RelativeSource={RelativeSource AncestorType=Window}}" />
+                </ctrl:SettingsPage>
             </TabItem>
         </TabControl>
+
+        <!-- arama sonuçları: sayfanın yerinde durur -->
+        <ScrollViewer x:Name="ResultsPanel" Margin="258,4,0,0" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
+            <Grid Margin="0,0,20,32">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="900" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{loc:Tr 'Arama sonuçları'}" FontSize="26" FontWeight="SemiBold" />
+                    <TextBlock x:Name="ResultsNote" Style="{StaticResource SettingNote}" FontSize="13" Margin="0,4,0,20" />
+                    <ItemsControl x:Name="Results">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type views:SettingsSearchResult}">
+                                <ui:Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,10" Margin="0,0,0,6"
+                                           Click="OnResultClick" AutomationProperties.Name="{Binding Title}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="14" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Path}" Style="{StaticResource SettingNote}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </ui:Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>
-
-
-
