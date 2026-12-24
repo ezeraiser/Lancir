@@ -157,18 +157,26 @@ public sealed partial class MainViewModel : ObservableObject
     private const double DefaultListFraction = 0.60;
     private const double MinDetailsWidth = 320;
     private const double MinLibraryWidthGrid = 360;
-    private const double MinLibraryWidthList = 200;
+    private const double MinLibraryWidthList = 200; // dar alanda kutucuk görünümünün de alt sınırı (tek sütun)
     private const double SplitterWidth = 6;
 
     /// <summary>Width shared by the library column, splitter and details pane (window minus nav pane), set by the window.</summary>
     private double _availableWidth;
 
     /// <summary>The narrowest the library column may get: a list only needs names, tiles need room for a tile.</summary>
-    public double LibraryMinWidth => LibraryViewModel.IsListView ? MinLibraryWidthList : MinLibraryWidthGrid;
+    /// <remarks>
+    /// Dar pencerede ya da büyütülmüş arayüzde (%150) kutucukların payı küçülür; yoksa detay panelinin sağı pencereden taşardı.
+    /// </remarks>
+    public double LibraryMinWidth => LibraryViewModel.IsListView
+        ? MinLibraryWidthList
+        : _availableWidth <= 0
+            ? MinLibraryWidthGrid
+            : Math.Clamp(_availableWidth - SplitterWidth - MinDetailsWidth, MinLibraryWidthList, MinLibraryWidthGrid);
 
     public void UpdateAvailableWidth(double width)
     {
         _availableWidth = width;
+        OnPropertyChanged(nameof(LibraryMinWidth));
         ApplyLayout();
     }
 

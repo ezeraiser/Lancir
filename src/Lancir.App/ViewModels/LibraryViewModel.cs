@@ -8,14 +8,6 @@ using Lancir.Core.Services;
 
 namespace Lancir.App.ViewModels;
 
-public enum LibrarySortMode
-{
-    Custom,
-    Name,
-    AddedDate,
-    ReleaseDate,
-}
-
 public sealed record SortOption(string Label, LibrarySortMode Mode);
 
 public sealed partial class LibraryViewModel : ViewModelBase
@@ -196,6 +188,10 @@ public sealed partial class LibraryViewModel : ViewModelBase
             ApplySort();
             ApplyFilters();
         }
+        else if (LibrarySort.DependsOnPlayStats(SelectedSortOption.Mode))
+        {
+            ApplySort(); // oyun oynandı: "Son oynanan" / "En çok oynanan" sırası değişmiş olabilir
+        }
     }
 
     public ObservableCollection<LibraryGameViewModel> Games { get; } = [];
@@ -215,6 +211,8 @@ public sealed partial class LibraryViewModel : ViewModelBase
         new("A-Z", LibrarySortMode.Name),
         new(Loc.T("Eklenme tarihi"), LibrarySortMode.AddedDate),
         new(Loc.T("Yayınlanma tarihi"), LibrarySortMode.ReleaseDate),
+        new(Loc.T("Son oynanan"), LibrarySortMode.LastPlayed),
+        new(Loc.T("En çok oynanan"), LibrarySortMode.MostPlayed),
     ];
 
     [ObservableProperty]
@@ -228,17 +226,8 @@ public sealed partial class LibraryViewModel : ViewModelBase
         ApplySort();
     }
 
-    private List<LibraryGameViewModel> Sort(IEnumerable<LibraryGameViewModel> games) => SelectedSortOption.Mode switch
-    {
-        LibrarySortMode.Name => games.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList(),
-        LibrarySortMode.AddedDate => games.OrderByDescending(g => g.Game.AddedAtUtc).ToList(),
-        // Games without a release date go last.
-        LibrarySortMode.ReleaseDate => games
-            .OrderBy(g => g.ReleaseDateUtc is null)
-            .ThenByDescending(g => g.ReleaseDateUtc)
-            .ToList(),
-        _ => games.OrderBy(g => g.Game.SortOrder).ThenByDescending(g => g.Game.AddedAtUtc).ToList(),
-    };
+    private List<LibraryGameViewModel> Sort(IEnumerable<LibraryGameViewModel> games) =>
+        LibrarySort.Sort(games, SelectedSortOption.Mode, g => g.Game);
 
     /// <summary>Re-sorts the displayed games in place, so item instances (and selection) are kept.</summary>
     private void ApplySort()
@@ -283,11 +272,9 @@ public sealed partial class LibraryViewModel : ViewModelBase
     /// <summary>Selects a game and shows its details pane.</summary>
     public void SelectGame(LibraryGameViewModel? game)
     {
-        foreach (var g in Games)
-        {
-            g.IsSelected = ReferenceEquals(g, game);
-        }
-
+        _steppedGame = null;
+        _stepTimer?.Stop();
+        MarkSelected(game);
         SelectedGame = game;
         if (game is not null)
         {
@@ -300,6 +287,46 @@ public sealed partial class LibraryViewModel : ViewModelBase
                 _settingsService.Save(settings);
             }
         }
+    }
+
+    private void MarkSelected(LibraryGameViewModel? game)
+    {
+        foreach (var g in Games)
+        {
+            g.IsSelected = ReferenceEquals(g, game);
+        }
+    }
+
+    /// <summary>Ok tuşu basılı tutulurken vurgulanan, detay paneli henüz açılmamış oyun.</summary>
+    private LibraryGameViewModel? _steppedGame;
+
+    private System.Windows.Threading.DispatcherTimer? _stepTimer;
+
+    /// <summary>Kütüphanede vurgulu duran oyun (klavyeyle gezilirken detay panelindekinden bir an önde olabilir).</summary>
+    public LibraryGameViewModel? HighlightedGame => _steppedGame ?? SelectedGame;
+
+    /// <summary>
+    /// Ok tuşuyla seçim. Tuş basılı tutuluyorsa (<paramref name="repeating"/>) yalnızca vurgu ilerler, detay paneli tuş
+    /// durunca kurulur: panel her adımda baştan kurulsaydı gezinti tuşun gerisinde kalırdı.
+    /// </summary>
+    public void StepTo(LibraryGameViewModel game, bool repeating)
+    {
+        if (!repeating)
+        {
+            SelectGame(game);
+            return;
+        }
+
+        _steppedGame = game;
+        MarkSelected(game);
+        if (_stepTimer is null)
+        {
+            _stepTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _stepTimer.Tick += (_, _) => SelectGame(_steppedGame is { } stepped && Games.Contains(stepped) ? stepped : SelectedGame);
+        }
+
+        _stepTimer.Stop();
+        _stepTimer.Start();
     }
 
     /// <summary>Closes the details pane; it stays closed until the user selects a game again.</summary>
@@ -409,10 +436,14 @@ public sealed partial class LibraryViewModel : ViewModelBase
         }
     }
 
+    private (int GameId, DateTime AtUtc) _lastLaunch;
+
     [RelayCommand]
     private void LaunchGame(LibraryGameViewModel? gameViewModel)
     {
-        if (gameViewModel is null)
+        // Kapaktaki oynat düğmesine çift tıklamak iki tıklama demektir: aynı oyun ardı ardına iki kez başlamasın.
+        if (gameViewModel is null
+            || (_lastLaunch.GameId == gameViewModel.Id && DateTime.UtcNow - _lastLaunch.AtUtc < TimeSpan.FromSeconds(2)))
         {
             return;
         }
@@ -424,6 +455,40 @@ public sealed partial class LibraryViewModel : ViewModelBase
         catch (Exception ex)
         {
             ErrorMessage = Loc.F("Oyun başlatılamadı: {0}", ex.Message);
+        }
+
+        _lastLaunch = (gameViewModel.Id, DateTime.UtcNow);
+    }
+
+    /// <summary>Oyun menüsü: favori işaretini değiştirir (kaydı oyunun kendisi yapar).</summary>
+    [RelayCommand]
+    private void ToggleFavorite(LibraryGameViewModel? gameViewModel)
+    {
+        if (gameViewModel is not null)
+        {
+            gameViewModel.IsFavorite = !gameViewModel.IsFavorite;
+        }
+    }
+
+    /// <summary>Oyun menüsü: exe'yi klasöründe seçili gösterir; exe yoksa oyunun klasörünü açar.</summary>
+    [RelayCommand]
+    private void OpenGameFolder(LibraryGameViewModel? gameViewModel)
+    {
+        if (gameViewModel is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!gameViewModel.TryShowInExplorer())
+            {
+                ErrorMessage = Loc.F("'{0}' için klasör bulunamadı.", gameViewModel.DisplayName);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = Loc.F("Açılamadı: {0}", ex.Message);
         }
     }
 
@@ -451,6 +516,11 @@ public sealed partial class LibraryViewModel : ViewModelBase
                 {
                     game.PlaytimeSeconds = game.Game.PlaytimeSeconds;
                     game.RefreshPlayStats();
+                }
+
+                if (LibrarySort.DependsOnPlayStats(SelectedSortOption.Mode))
+                {
+                    ApplySort();
                 }
             }
         }

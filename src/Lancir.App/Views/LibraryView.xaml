@@ -38,6 +38,8 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Opacity" Value="0" />
+            <!-- klavyede oyunu Enter başlatır; görünmeyen düğme odağı üstüne çekmesin -->
+            <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -50,6 +52,38 @@
         </Style>
 
         <ContextMenu x:Key="GameContextMenu" x:Shared="False">
+            <MenuItem Header="{loc:Tr 'Oyna'}" FontWeight="SemiBold" IsEnabled="{Binding CanLaunch}"
+                      Command="{Binding PlacementTarget.Tag.LaunchGameCommand,
+                                RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding}">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Play24" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="{loc:Tr 'Durum'}" SubmenuOpened="OnStatusSubmenuOpened">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Bookmark24" />
+                </MenuItem.Icon>
+                <MenuItem Header="…" IsEnabled="False" />
+            </MenuItem>
+            <MenuItem Header="{Binding FavoriteActionText}"
+                      Command="{Binding PlacementTarget.Tag.ToggleFavoriteCommand,
+                                RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding}">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Star24" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="{loc:Tr 'Klasörü aç'}"
+                      Command="{Binding PlacementTarget.Tag.OpenGameFolderCommand,
+                                RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding}">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="FolderOpen24" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <Separator />
             <MenuItem Header="{loc:Tr 'Detaylar / Düzenle'}"
                       Command="{Binding PlacementTarget.Tag.OpenDetailsCommand,
                                 RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -228,7 +262,9 @@
             </ui:InfoBar.Visibility>
         </ui:InfoBar>
 
-        <Grid Grid.Row="2">
+        <!-- Klavye odağı kartlarda değil burada durur: kartlar kaydırıldıkça yeniden kullanıldığı için odak taşıyamaz. Seçili oyun
+             ok tuşlarıyla taşınır (LibraryView.HandleKey). -->
+        <Grid x:Name="GamesHost" Grid.Row="2" Focusable="True" FocusVisualStyle="{x:Null}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel.Visibility>
                     <Binding Path="IsScopeEmpty" Converter="{StaticResource NullToVisibilityConverter}" />
@@ -254,7 +290,7 @@
                            HorizontalAlignment="Center" />
             </StackPanel>
 
-            <ItemsControl ItemsSource="{Binding GamesView}" Template="{StaticResource VirtualScrollTemplate}"
+            <ItemsControl x:Name="GridItems" ItemsSource="{Binding GamesView}" Template="{StaticResource VirtualScrollTemplate}"
                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                 <ItemsControl.Visibility>
                     <Binding Path="IsListView" Converter="{StaticResource NullToVisibilityConverter}" ConverterParameter="Invert" />
@@ -266,7 +302,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:LibraryGameViewModel}">
-                            <Border Width="176" Margin="0,0,16,16"
+                            <Border Width="176"
                                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     AllowDrop="True" PreviewMouseLeftButtonDown="OnItemMouseDown" MouseMove="OnItemMouseMove"
                                     DragEnter="OnItemDragOver" DragOver="OnItemDragOver" DragLeave="OnItemDragLeave" Drop="OnItemDrop"
@@ -274,12 +310,16 @@
                                     ContextMenu="{StaticResource GameContextMenu}">
                                 <Border.Style>
                                     <Style TargetType="Border" BasedOn="{StaticResource GameCardStyle}">
+                                        <!-- kalın çerçevenin 2 px'i boşluktan düşülür: her kart hep aynı yükseklikte kalmalı (VirtualizingWrapPanel) -->
+                                        <Setter Property="Margin" Value="0,0,16,16" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="Margin" Value="0,0,16,14" />
                                                 <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
                                                 <Setter Property="BorderThickness" Value="2" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                                <Setter Property="Margin" Value="0,0,16,14" />
                                                 <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorSecondaryBrush}" />
                                                 <Setter Property="BorderThickness" Value="2" />
                                             </DataTrigger>
@@ -324,7 +364,7 @@
                                                    MinHeight="{Binding CardTwoLineHeight, Source={x:Static svc:GameNameAppearance.Instance}}"
                                                    ToolTip="{Binding DisplayName}" />
 
-                                        <TextBlock Text="{Binding PlaytimeText}" FontSize="8"
+                                        <TextBlock Text="{Binding PlaytimeText}" FontSize="11.5" TextTrimming="CharacterEllipsis"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </StackPanel>
@@ -338,7 +378,7 @@
                     </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <ItemsControl ItemsSource="{Binding GamesView}" Template="{StaticResource VirtualScrollTemplate}"
+            <ItemsControl x:Name="ListItems" ItemsSource="{Binding GamesView}" Template="{StaticResource VirtualScrollTemplate}"
                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                           VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="1,1" VirtualizingPanel.CacheLengthUnit="Page"
                           VirtualizingPanel.IsVirtualizingWhenGrouping="True">
@@ -477,6 +517,17 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- arama ya da filtre her şeyi gizledi (listelerin üstünde: düğmesi tıklanabilsin) -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Visibility="{Binding IsSearchEmpty, Converter={StaticResource NullToVisibilityConverter}}">
+                <ui:SymbolIcon Symbol="Search24" FontSize="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
+                <TextBlock Text="{loc:Tr 'Sonuç bulunamadı'}" FontSize="15" Margin="0,12,0,4" HorizontalAlignment="Center" />
+                <TextBlock Text="{loc:Tr 'Aramaya ve filtrelere uyan oyun yok'}" TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+                <ui:Button Content="{loc:Tr 'Aramayı ve filtreleri temizle'}" Icon="{ui:SymbolIcon Dismiss16}"
+                           Command="{Binding ClearSearchAndFiltersCommand}" Margin="0,16,0,0" HorizontalAlignment="Center" />
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

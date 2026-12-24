@@ -36,13 +36,32 @@ public partial class MainWindow : FluentWindow
         };
     }
 
+    /// <summary>
+    /// Kütüphanenin klavye kısayolları. Tuş buraya ancak odaktaki öğe onu kullanmadıysa gelir; görsel/video görüntüleyici açıkken
+    /// hiçbiri çalışmaz. OptiScaler ayarları açıkken yazılan tuşlar da (tarayıcı alanı onları buraya iletir) sayfanındır.
+    /// </summary>
+    protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.OriginalSource is not Microsoft.Web.WebView2.Wpf.WebView2
+            && DataContext is MainViewModel { SelectedTab: AppTab.Library, GamePanelViewModel.IsOverlayOpen: false })
+        {
+            LibraryPage.HandleKey(e, focusInDetails: DetailsView.IsKeyboardFocusWithin);
+        }
+    }
+
     private bool _settingZoom;
 
-    /// <summary>Scales the whole interface (not the title bar) between 50% and 100%; the layout inside re-flows to the room it gets.</summary>
+    /// <summary>Scales the whole interface (not the title bar) between 50% and 150%; the layout inside re-flows to the room it gets.</summary>
     private void ApplyZoom(double zoom, bool save)
     {
-        zoom = double.IsNaN(zoom) ? 1 : Math.Round(Math.Clamp(zoom, 0.5, 1) * 20) / 20;
+        zoom = double.IsNaN(zoom) ? 1 : Math.Round(Math.Clamp(zoom, 0.5, 1.5) * 20) / 20;
         ZoomTransform.ScaleX = ZoomTransform.ScaleY = zoom;
+        if (IsLoaded)
+        {
+            UpdateAvailableWidth();
+        }
+
         ZoomButton.Content = $"{zoom * 100:0}%";
         ZoomValueText.Text = $"{zoom * 100:0}%";
         _settingZoom = true;
@@ -136,10 +155,14 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>Tells the view model how much width the library + details panes share, so the saved layout can scale.</summary>
+    /// <remarks>
+    /// Pencerenin genişliğinden hesaplanır: sütunlar sığmayınca <c>ContentGrid</c> kendi en küçük genişliğine büyüyüp taşar,
+    /// ondan okunan değer de payları küçültmeye hiç izin vermezdi.
+    /// </remarks>
     private void UpdateAvailableWidth() =>
-        ((MainViewModel)DataContext).UpdateAvailableWidth(ContentGrid.ActualWidth - NavColumn.ActualWidth);
+        ((MainViewModel)DataContext).UpdateAvailableWidth(Math.Max(0, RootGrid.ActualWidth / ZoomTransform.ScaleX - NavColumn.ActualWidth));
 
-    private void OnContentGridSizeChanged(object sender, SizeChangedEventArgs e) => UpdateAvailableWidth();
+    private void OnRootGridSizeChanged(object sender, SizeChangedEventArgs e) => UpdateAvailableWidth();
 
     private void OnSplitterDragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e) =>
         ((MainViewModel)DataContext).SaveUserPaneWidth(DetailsPaneColumn.ActualWidth);

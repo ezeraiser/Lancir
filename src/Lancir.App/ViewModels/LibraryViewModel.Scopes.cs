@@ -61,16 +61,15 @@ public sealed partial class LibraryViewModel
 
     public string ScopeTitle => ActiveScope?.Title ?? Loc.T("Kütüphane");
 
-    /// <summary>True when the library has games but the chosen list (with the filters) shows none.</summary>
-    public bool IsScopeEmpty => Games.Count > 0 && !HasVisibleGames;
+    /// <summary>Kütüphanede oyun var ama seçili listede (arama ve filtrelerden bağımsız) hiç yok.</summary>
+    [ObservableProperty]
+    private bool _isScopeEmpty;
 
-    partial void OnActiveScopeChanged(LibraryScopeItem? value)
-    {
-        OnPropertyChanged(nameof(ScopeTitle));
-        OnPropertyChanged(nameof(IsScopeEmpty));
-    }
+    /// <summary>Seçili listede oyun var ama arama ya da filtreler hepsini gizliyor.</summary>
+    [ObservableProperty]
+    private bool _isSearchEmpty;
 
-    partial void OnHasVisibleGamesChanged(bool value) => OnPropertyChanged(nameof(IsScopeEmpty));
+    partial void OnActiveScopeChanged(LibraryScopeItem? value) => OnPropertyChanged(nameof(ScopeTitle));
 
     private void OnGameChangedForScope(object? sender, PropertyChangedEventArgs e)
     {
@@ -135,11 +134,22 @@ public sealed partial class LibraryViewModel
     private bool _loadingFilters;
 
     [RelayCommand]
-    private void ClearFilters()
+    private void ClearFilters() => ClearFilters(alsoSearch: false);
+
+    /// <summary>"Sonuç bulunamadı" ekranının düğmesi: aramayı ve filtreleri birlikte temizler.</summary>
+    [RelayCommand]
+    private void ClearSearchAndFilters() => ClearFilters(alsoSearch: true);
+
+    private void ClearFilters(bool alsoSearch)
     {
         _loadingFilters = true;
         try
         {
+            if (alsoSearch)
+            {
+                SearchText = "";
+            }
+
             FilterPlaying = FilterFinished = FilterDropped = FilterBacklog = FilterFavorites = false;
         }
         finally
@@ -203,7 +213,13 @@ public sealed partial class LibraryViewModel
     [ObservableProperty]
     private string _searchText = "";
 
-    partial void OnSearchTextChanged(string value) => ApplyFilters();
+    partial void OnSearchTextChanged(string value)
+    {
+        if (!_loadingFilters)
+        {
+            ApplyFilters();
+        }
+    }
 
     /// <summary>Etkin filtre çipindeki × : yalnızca o filtreyi kapatır.</summary>
     [RelayCommand]
@@ -267,7 +283,13 @@ public sealed partial class LibraryViewModel
         _ => true,
     };
 
-    private void UpdateHasVisibleGames() => HasVisibleGames = Games.Any(Shown);
+    private void UpdateHasVisibleGames()
+    {
+        HasVisibleGames = Games.Any(Shown);
+        var scopeHasGames = HasVisibleGames || Games.Any(InScope);
+        IsScopeEmpty = Games.Count > 0 && !scopeHasGames;
+        IsSearchEmpty = scopeHasGames && !HasVisibleGames;
+    }
 
     // ---- liste görünümünde duruma göre gruplama ----
 
