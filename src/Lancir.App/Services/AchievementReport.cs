@@ -68,7 +68,7 @@ public static class AchievementReport
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Windows.MessageBox.Show(Loc.F("Paket oluşturulamadı: {0}", ex.Message), "Lancir");
+            Views.MessageDialogWindow.Tell(Loc.T("Başarımlar"), Loc.F("Paket oluşturulamadı: {0}", ex.Message), Views.DialogKind.Warning);
             return null;
         }
     }

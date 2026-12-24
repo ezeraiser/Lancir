@@ -23,6 +23,9 @@ public static class OptiScalerPackage
     /// <summary>kur.ps1 ve Yönetici, son kullanılan paketin yerini ortak klasördeki bu dosyaya yazar.</summary>
     private const string RecordFile = "paket.txt";
 
+    /// <summary>Daha önce seçilmiş paketler (satır başına bir klasör); ortak klasörün dışındakiler de geri dönmek için hatırlansın.</summary>
+    private const string KnownFile = "paketler.txt";
+
     /// <summary>Klasör kullanılabilir bir paketse null, değilse nedeni.</summary>
     public static string? Problem(string dir)
     {
@@ -51,7 +54,20 @@ public static class OptiScalerPackage
         return !string.IsNullOrEmpty(dir) && Problem(dir) is null ? dir : null;
     }
 
-    public static void Record(string sharedFolder, string dir) => File.WriteAllText(Path.Combine(sharedFolder, RecordFile), dir);
+    public static void Record(string sharedFolder, string dir)
+    {
+        // kur.ps1 paket.txt'nin üstüne yazar; önceki paket kaybolmadan listeye alınır
+        var known = new List<string?>([Recorded(sharedFolder), dir]).OfType<string>().Concat(Known(sharedFolder)).Distinct(StringComparer.OrdinalIgnoreCase);
+        File.WriteAllLines(Path.Combine(sharedFolder, KnownFile), known);
+        File.WriteAllText(Path.Combine(sharedFolder, RecordFile), dir);
+    }
+
+    /// <summary>Daha önce seçilmiş ve hâlâ kullanılabilir paketler, en son seçilen başta.</summary>
+    public static List<string> Known(string sharedFolder)
+    {
+        var file = Path.Combine(sharedFolder, KnownFile);
+        return File.Exists(file) ? File.ReadLines(file).Where(d => d.Length > 0 && Problem(d) is null).ToList() : [];
+    }
 
     public static (string Version, DateTime Date)? DllInfo(string path)
     {

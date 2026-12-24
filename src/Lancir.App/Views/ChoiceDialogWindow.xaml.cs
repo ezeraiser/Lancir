@@ -1,11 +1,10 @@
 using System.Windows;
-using System.Windows.Input;
 using Wpf.Ui.Controls;
 
 namespace Lancir.App.Views;
 
 /// <summary>A message with a few buttons under each other; tells which one was pressed (the first is the suggested one).</summary>
-public partial class ChoiceDialogWindow : Window
+public partial class ChoiceDialogWindow : OverlayDialog
 {
     private int _choice = -1;
 
@@ -33,19 +32,13 @@ public partial class ChoiceDialogWindow : Window
             Buttons.Children.Add(button);
         }
 
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                DialogResult = false;
-            }
-        };
+        Loaded += (_, _) => Buttons.Children[0].Focus();
     }
 
     /// <summary>Shows the dialog over the main window; the index of the pressed button, or -1 when it was closed.</summary>
     public static int Ask(string title, string message, params string[] choices)
     {
-        var window = new ChoiceDialogWindow(title, message, choices) { Owner = Application.Current.MainWindow };
-        return window.ShowDialog() == true ? window._choice : -1;
+        var window = new ChoiceDialogWindow(title, message, choices);
+        return window.ShowOverLancir() ? window._choice : -1;
     }
 }

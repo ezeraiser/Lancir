@@ -52,6 +52,9 @@ public partial class MainWindow : FluentWindow
 
     private bool _settingZoom;
 
+    /// <summary>Arayüz boyutu (1 = %100); iletişim kutuları da buna uyar.</summary>
+    public double UiZoom => ZoomTransform.ScaleX;
+
     /// <summary>Scales the whole interface (not the title bar) between 50% and 150%; the layout inside re-flows to the room it gets.</summary>
     private void ApplyZoom(double zoom, bool save)
     {
@@ -136,8 +139,9 @@ public partial class MainWindow : FluentWindow
 
         // OptiScaler ayarlarında kaydedilmemiş değişiklik varsa sormadan kapanma (Windows kapanırken sorulmaz)
         if (!WindowBehavior.IsExiting && ((MainViewModel)DataContext).UnsavedOptiScalerChanges is > 0 and var unsaved
-            && System.Windows.MessageBox.Show(this, Loc.F("OptiScaler ayarlarında kaydedilmemiş {0} değişiklik var. Kaydetmeden kapatılsın mı?", unsaved),
-                "Lancir", System.Windows.MessageBoxButton.YesNo, MessageBoxImage.Warning, System.Windows.MessageBoxResult.No) != System.Windows.MessageBoxResult.Yes)
+            && !Views.MessageDialogWindow.Confirm(Loc.T("Kaydedilmemiş değişiklik"),
+                Loc.F("OptiScaler ayarlarında kaydedilmemiş {0} değişiklik var. Kaydetmeden kapatılsın mı?", unsaved),
+                Loc.T("Kaydetmeden kapat"), Views.DialogKind.Danger))
         {
             e.Cancel = true;
             return;

@@ -769,5 +769,10 @@ public static class EnglishStrings
         ["GitHub erişim anahtarı"] = "GitHub access key",
         ["Paket deposu özel olduğu için gerekir. Yalnızca o depoyu seç ve yalnızca Contents: Read-only izni ver:"] = "Needed because the package repository is private. Select only that repository and give only the Contents: Read-only permission:",
         ["Kayıtlı; bu bilgisayarda Windows hesabına bağlı olarak şifrelenir."] = "Saved; encrypted on this computer for your Windows account.",
+        ["Kaydedilmemiş değişiklik"] = "Unsaved changes",
+        ["Kaydetmeden kapat"] = "Close without saving",
+        ["Onar"] = "Repair",
+        ["Kur"] = "Install",
+        ["Daha sonra"] = "Later",
     };
 }

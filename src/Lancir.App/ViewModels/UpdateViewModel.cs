@@ -72,11 +72,11 @@ public sealed partial class UpdateViewModel : ObservableObject
         await CheckAsync();
         if (IsUpdateAvailable && _latest is not null)
         {
-            var answer = MessageBox.Show(
+            var install = Views.MessageDialogWindow.Confirm(Loc.T("Güncelleme"),
                 Loc.F("Lancir'in yeni bir sürümü var: {0} (kullandığınız: {1}).\n\nŞimdi indirip kurmak ister misiniz?",
                     _latest.Version, CurrentVersionText),
-                "Lancir", MessageBoxButton.YesNo, MessageBoxImage.Information);
-            if (answer == MessageBoxResult.Yes)
+                Loc.T("İndir ve kur"), Views.DialogKind.Info, Loc.T("Daha sonra"));
+            if (install)
                 await InstallAsync();
         }
     }

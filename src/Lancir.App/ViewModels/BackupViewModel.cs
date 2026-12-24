@@ -201,8 +201,7 @@ public sealed partial class BackupViewModel : ObservableObject
             return;
         }
 
-        if (MessageBox.Show(Application.Current.MainWindow, Loc.F("\"{0}\" silinsin mi?", item.Name), Loc.T("Yedekleme"),
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (!Views.MessageDialogWindow.Confirm(Loc.T("Yedekleme"), Loc.F("\"{0}\" silinsin mi?", item.Name), Loc.T("Sil"), Views.DialogKind.Danger))
         {
             return;
         }
@@ -224,8 +223,7 @@ public sealed partial class BackupViewModel : ObservableObject
         var manifest = BackupService.ReadManifest(zipPath);
         if (manifest is null)
         {
-            MessageBox.Show(Application.Current.MainWindow, Loc.T("Bu dosya bir Lancir yedeği değil."), Loc.T("Yedekleme"),
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            Views.MessageDialogWindow.Tell(Loc.T("Yedekleme"), Loc.T("Bu dosya bir Lancir yedeği değil."), Views.DialogKind.Warning);
             return;
         }
 
@@ -233,8 +231,7 @@ public sealed partial class BackupViewModel : ObservableObject
             "Bu yedek {0} tarihli ve {1}. Geri yüklenince kütüphaneniz, ayarlarınız ve (yedekte varsa) görselleriniz yedektekilerle değiştirilir; mevcut veriler \"backups\" klasörüne ayrıca kopyalanır. Değişikliklerin uygulanması için Lancir'in yeniden başlatılması gerekir. Devam edilsin mi?",
             manifest.CreatedUtc.ToLocalTime().ToString("g", AppLanguage.Culture),
             manifest.IncludesMedia ? Loc.T("görselleri de içeriyor") : Loc.T("görselleri içermiyor"));
-        if (MessageBox.Show(Application.Current.MainWindow, message, Loc.T("Yedekten geri yükle"), MessageBoxButton.YesNo, MessageBoxImage.Warning)
-            != MessageBoxResult.Yes)
+        if (!Views.MessageDialogWindow.Confirm(Loc.T("Yedekten geri yükle"), message, Loc.T("Geri yükle"), Views.DialogKind.Warning))
         {
             return;
         }

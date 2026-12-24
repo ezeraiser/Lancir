@@ -311,8 +311,7 @@ public sealed partial class GamePanelViewModel
         var question = Loc.F(
             "Şu dosya {0} başarımla {1}:\n\n{2}\n\nBu, oyun klasörüne yazar (Lancir normalde yazmaz). Simgeler indirilmez. Var olan dosya yedeklenir. Devam edilsin mi?",
             plan.Missing, plan.Status == SchemaStatus.Missing ? Loc.T("oluşturulacak") : Loc.T("tamamlanacak"), plan.SchemaPath ?? "");
-        if (System.Windows.MessageBox.Show(question, Loc.T("Başarım şemasını onar"),
-                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+        if (!Views.MessageDialogWindow.Confirm(Loc.T("Başarım şemasını onar"), question, Loc.T("Onar")))
         {
             return;
         }

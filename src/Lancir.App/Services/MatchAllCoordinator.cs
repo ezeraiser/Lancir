@@ -37,7 +37,7 @@ public sealed class MatchAllCoordinator(MatchAllJob job, IServiceScopeFactory sc
         var unmatched = await LoadUnmatchedAsync();
         if (unmatched.Count == 0)
         {
-            MessageBox.Show(Application.Current.MainWindow, Loc.T("Eşleşmeyen oyun yok."), title, MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialogWindow.Tell(title, Loc.T("Eşleşmeyen oyun yok."));
             return false;
         }
 

@@ -125,11 +125,12 @@ public partial class App : Application
         StartupRegistration.RepairPath(); // "start with Windows" must keep pointing at this exe if it was moved
 
         var mainWindow = Services.GetRequiredService<MainWindow>();
+        MainWindow = mainWindow; // WPF ilk oluşturulan pencereyi (gizli performans göstergesi) ana pencere sayıyordu
         mainWindow.Show();
         mainWindow.ApplyStartState(); // "start minimized"
         if (restoreError is not null)
         {
-            MessageBox.Show(Loc.F("Yedek geri yüklenemedi: {0}", restoreError), "Lancir", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Views.MessageDialogWindow.Tell(Loc.T("Yedekten geri yükle"), Loc.F("Yedek geri yüklenemedi: {0}", restoreError), Views.DialogKind.Warning);
         }
 
         Services.GetRequiredService<BackupScheduler>().Start();

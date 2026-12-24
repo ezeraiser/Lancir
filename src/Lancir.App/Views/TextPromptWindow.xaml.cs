@@ -5,7 +5,7 @@ using Lancir.App.Services;
 namespace Lancir.App.Views;
 
 /// <summary>A small dialog that asks for one line of text (a library's name).</summary>
-public partial class TextPromptWindow : Window
+public partial class TextPromptWindow : OverlayDialog
 {
     public TextPromptWindow(string title, string prompt, string initial)
     {
@@ -37,7 +37,7 @@ public partial class TextPromptWindow : Window
     /// <summary>Shows the dialog over the main window; null when cancelled or left empty.</summary>
     public static string? Ask(string title, string prompt, string initial = "")
     {
-        var window = new TextPromptWindow(title, prompt, initial) { Owner = Application.Current.MainWindow };
-        return window.ShowDialog() == true && window.Value.Length > 0 ? window.Value : null;
+        var window = new TextPromptWindow(title, prompt, initial);
+        return window.ShowOverLancir() && window.Value.Length > 0 ? window.Value : null;
     }
 }

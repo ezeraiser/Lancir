@@ -155,6 +155,33 @@ public sealed class OptiScalerPackageServiceTests : IDisposable
     }
 
     [Fact]
+    public void Earlier_packages_outside_the_shared_folder_are_remembered()
+    {
+        string Package(string name)
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
+            Directory.CreateDirectory(Path.Combine(dir, "OptiScaler"));
+            foreach (var file in (string[])["kur.ps1", "dxgi.dll", @"OptiScaler\OptiScaler.ini"])
+            {
+                File.WriteAllText(Path.Combine(dir, file), "param($GameDir, $SharedDir) # " + name);
+            }
+
+            return dir;
+        }
+
+        var shared = Directory.CreateDirectory(Path.Combine(_root, "ortak")).FullName;
+        var (first, second) = (Package("bir"), Package("iki"));
+        File.WriteAllText(Path.Combine(shared, "paket.txt"), first); // kur.ps1 yazdı
+        OptiScalerPackage.Record(shared, second);
+        OptiScalerPackage.Record(shared, second);
+        Assert.Equal(second, OptiScalerPackage.Recorded(shared));
+        Assert.Equal([second, first], OptiScalerPackage.Known(shared));
+
+        File.Delete(Path.Combine(first, "dxgi.dll"));
+        Assert.Equal([second], OptiScalerPackage.Known(shared));
+    }
+
+    [Fact]
     public void Installed_game_is_listed_once()
     {
         File.WriteAllText(Path.Combine(_root, "games_seen.txt"), "S:\\G\\Bir\\dxgi.dll|S:\\G\\Bir\\OptiScaler\\OptiScaler.ini"); // satır sonu yok

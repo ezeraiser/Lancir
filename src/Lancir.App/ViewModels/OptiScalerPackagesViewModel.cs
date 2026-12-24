@@ -186,12 +186,8 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
         }
 
         var selected = OptiScalerPackage.Recorded(shared);
-        var packages = OptiScalerPackageService.Downloaded(shared);
-        if (selected is not null && !packages.Contains(selected, StringComparer.OrdinalIgnoreCase))
-        {
-            packages.Insert(0, selected);
-        }
-
+        var packages = OptiScalerPackageService.Downloaded(shared).Concat(OptiScalerPackage.Known(shared));
+        packages = (selected is null ? packages : packages.Append(selected)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         selected = packages.FirstOrDefault(p => p.Equals(selected, StringComparison.OrdinalIgnoreCase));
 
         // ortak klasörün listesi + Lancir'da olup o listede henüz görünmeyenler
@@ -387,16 +383,17 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
 
         if (UnsavedChanges() > 0)
         {
-            MessageBox.Show(Loc.T("OptiScaler ayarlarında kaydedilmemiş değişiklik var. Önce onları kaydet ya da sil."), "OptiScaler",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            Views.MessageDialogWindow.Tell("OptiScaler", Loc.T("OptiScaler ayarlarında kaydedilmemiş değişiklik var. Önce onları kaydet ya da sil."));
             return;
         }
 
-        var question = Loc.F(isNew ? "{0} oyununa OptiScaler kurulsun mu?" : "{0} oyunundaki OptiScaler bu pakete geçirilsin mi?", name)
-            + $"\n\n{gameFolder}\n{package.Label}\n\n"
+        var title = Loc.F(isNew ? "{0} oyununa OptiScaler kurulsun mu?" : "{0} oyunundaki OptiScaler bu pakete geçirilsin mi?", name);
+        var details = $"{gameFolder}\n{package.Label}\n\n"
             + Loc.T("Kurulum ayrı bir pencerede açılır ve değiştireceği dosyaları yedekler. Oyun başına ayarların korunur. Ortak klasör de güncellenir, bu onu kullanan bütün oyunları etkiler.")
             + (isNew ? "\n\n" + Loc.T("Çevrim içi ya da hile korumalı oyunlara kurma: hesabın yasaklanabilir.") : "");
-        if (MessageBox.Show(question, "OptiScaler", MessageBoxButton.YesNo, isNew ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes)
+        var row = Games.FirstOrDefault(g => OptiScalerGame.IdOf(g.Folder) == OptiScalerGame.IdOf(gameFolder));
+        if (!Views.MessageDialogWindow.Confirm(title, details, isNew ? Loc.T("Kur") : row?.ActionText ?? Loc.T("Güncelle"),
+                isNew ? Views.DialogKind.Warning : Views.DialogKind.Question))
         {
             return;
         }

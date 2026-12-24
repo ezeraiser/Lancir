@@ -583,13 +583,8 @@ public partial class GamePanelView : UserControl
             return;
         }
 
-        var answer = MessageBox.Show(
-            Loc.F("'{0}' kütüphaneden kaldırılsın mı? Oyunun dosyalarına dokunulmaz.", game.DisplayName),
-            Loc.T("Kaldır"),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (answer == MessageBoxResult.Yes)
+        if (MessageDialogWindow.Confirm(Loc.T("Kütüphaneden kaldır"),
+                Loc.F("'{0}' kütüphaneden kaldırılsın mı? Oyunun dosyalarına dokunulmaz.", game.DisplayName), Loc.T("Kaldır"), DialogKind.Danger))
         {
             panel.Library.RemoveGameCommand.Execute(game);
         }

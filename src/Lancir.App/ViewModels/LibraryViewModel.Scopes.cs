@@ -557,11 +557,8 @@ public sealed partial class LibraryViewModel
             return;
         }
 
-        var answer = System.Windows.MessageBox.Show(
-            System.Windows.Application.Current.MainWindow,
-            Loc.F("\"{0}\" kütüphanesi silinsin mi? Oyunlar ana kütüphanede kalır.", item.Title),
-            Loc.T("Özel kütüphane"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
-        if (answer != System.Windows.MessageBoxResult.Yes)
+        if (!MessageDialogWindow.Confirm(Loc.T("Özel kütüphane"),
+                Loc.F("\"{0}\" kütüphanesi silinsin mi? Oyunlar ana kütüphanede kalır.", item.Title), Loc.T("Sil"), DialogKind.Danger))
         {
             return;
         }

@@ -8,7 +8,7 @@ namespace Lancir.App.Views;
 public sealed record IconChoice(SymbolRegular? Symbol, string? PicturePath);
 
 /// <summary>Picks a library's icon from the built-in symbols, or loads a picture of the user's own.</summary>
-public partial class IconPickerWindow : Window
+public partial class IconPickerWindow : OverlayDialog
 {
     private IconChoice? _choice;
 
@@ -65,7 +65,7 @@ public partial class IconPickerWindow : Window
     /// <summary>Shows the picker over the main window; null when cancelled.</summary>
     public static IconChoice? Pick()
     {
-        var window = new IconPickerWindow { Owner = Application.Current.MainWindow };
-        return window.ShowDialog() == true ? window._choice : null;
+        var window = new IconPickerWindow();
+        return window.ShowOverLancir() ? window._choice : null;
     }
 }
