@@ -35,6 +35,9 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
     private Point _offset;
     private int _columns = 1;
 
+    /// <summary>How many tiles sit side by side (as of the last layout).</summary>
+    public int Columns => _columns;
+
     // ---- layout ----
 
     protected override Size MeasureOverride(Size availableSize)
@@ -178,7 +181,8 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
 
     protected override void OnItemsChanged(object sender, ItemsChangedEventArgs args)
     {
-        switch (args.Action)
+        // nothing to take out for an item that was not built (its position can then be before the first child, which is no valid index)
+        switch (args.ItemUICount > 0 ? args.Action : NotifyCollectionChangedAction.Reset)
         {
             case NotifyCollectionChangedAction.Remove:
             case NotifyCollectionChangedAction.Replace:
@@ -298,11 +302,17 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
         }
 
         var index = ItemContainerGenerator.IndexFromGeneratorPosition(new GeneratorPosition(InternalChildren.IndexOf(child), 0));
-        if (index < 0)
+        if (index >= 0)
         {
-            return rectangle;
+            BringIndexIntoView(index);
         }
 
+        return rectangle;
+    }
+
+    /// <summary>Scrolls just enough to show the item fully; it need not be built yet (every item's place is known from its index).</summary>
+    protected override void BringIndexIntoView(int index)
+    {
         var top = index / _columns * _itemSize.Height;
         if (top < _offset.Y)
         {
@@ -312,7 +322,5 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
         {
             SetVerticalOffset(top + _itemSize.Height - _viewport.Height);
         }
-
-        return rectangle;
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lancir.App.Services;
@@ -66,10 +67,14 @@ public sealed partial class LibraryGameViewModel : ObservableObject
             {
                 Game.IsFavorite = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(FavoriteActionText));
                 _ = _libraryService.SaveAsync();
             }
         }
     }
+
+    /// <summary>Oyun menüsündeki favori satırının metni.</summary>
+    public string FavoriteActionText => IsFavorite ? Loc.T("Favorilerden çıkar") : Loc.T("Favorilere ekle");
 
     public GameStatus Status
     {
@@ -158,6 +163,24 @@ public sealed partial class LibraryGameViewModel : ObservableObject
     private bool _isRunning;
 
     public bool HasExecutable => !string.IsNullOrWhiteSpace(ExecutablePath) && File.Exists(ExecutablePath);
+
+    /// <summary>Exe'yi Gezgin'de seçili gösterir; exe yoksa oyunun klasörünü açar. İkisi de yoksa false.</summary>
+    public bool TryShowInExplorer()
+    {
+        if (HasExecutable)
+        {
+            Process.Start("explorer.exe", $"/select,\"{ExecutablePath}\"");
+            return true;
+        }
+
+        if (!Directory.Exists(FolderPath))
+        {
+            return false;
+        }
+
+        Process.Start("explorer.exe", $"\"{FolderPath}\"");
+        return true;
+    }
 
     /// <summary>The play button works with an existing exe, or with the Steam protocol when that is switched on.</summary>
     public bool CanLaunch => HasExecutable || GameLaunchService.BuildLaunchUri(Game) is not null;

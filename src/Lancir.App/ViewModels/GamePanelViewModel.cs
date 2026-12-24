@@ -1447,7 +1447,7 @@ public sealed partial class GamePanelViewModel : ObservableObject
 
         try
         {
-            Process.Start("explorer.exe", $"/select,\"{_game.ExecutablePath}\"");
+            _game.TryShowInExplorer();
         }
         catch (Exception ex)
         {

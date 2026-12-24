@@ -126,7 +126,7 @@
             </Style.Triggers>
         </Style>
     </ui:FluentWindow.Resources>
-    <Grid>
+    <Grid x:Name="RootGrid" SizeChanged="OnRootGridSizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -146,7 +146,7 @@
                                     <TextBlock Text="{loc:Tr 'Arayüz boyutu'}" FontSize="12" />
                                     <TextBlock x:Name="ZoomValueText" FontSize="12" HorizontalAlignment="Right" />
                                 </Grid>
-                                <Slider x:Name="ZoomSlider" Minimum="50" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                <Slider x:Name="ZoomSlider" Minimum="50" Maximum="150" TickFrequency="5" IsSnapToTickEnabled="True"
                                         ValueChanged="OnZoomSliderChanged" />
                                 <ui:Button Content="{loc:Tr 'Varsayılana dön'}" Click="OnZoomResetClick" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,4" FontSize="12" />
                             </StackPanel>
@@ -159,7 +159,7 @@
             </ui:TitleBar.Icon>
         </ui:TitleBar>
 
-        <Grid Grid.Row="1" x:Name="ContentGrid" SizeChanged="OnContentGridSizeChanged">
+        <Grid Grid.Row="1" x:Name="ContentGrid">
             <Grid.LayoutTransform>
                 <ScaleTransform x:Name="ZoomTransform" ScaleX="1" ScaleY="1" />
             </Grid.LayoutTransform>
@@ -316,7 +316,7 @@
             </DockPanel>
 
             <Grid Grid.Column="1" Margin="0,0,20,20">
-                <views:LibraryView DataContext="{Binding LibraryViewModel}">
+                <views:LibraryView x:Name="LibraryPage" DataContext="{Binding LibraryViewModel}">
                     <views:LibraryView.Visibility>
                         <Binding Path="DataContext.SelectedTab" RelativeSource="{RelativeSource AncestorType=Window}"
                                  Converter="{StaticResource EnumEqualsToVisibilityConverter}"
@@ -408,7 +408,7 @@
                     </Grid>
 
                     <!-- kapatma düğmesi artık panelin araç çubuğunda (GamePanelView başlığı) -->
-                    <views:GamePanelView DataContext="{Binding GamePanelViewModel}" />
+                    <views:GamePanelView x:Name="DetailsView" DataContext="{Binding GamePanelViewModel}" />
                 </Grid>
             </Border>
         </Grid>

@@ -92,7 +92,7 @@ public sealed class AppSettings
     /// <summary>How hard clips are re-encoded when <see cref="ClipStorage"/> is on.</summary>
     public ClipQualityPreset ClipQuality { get; set; } = ClipQualityPreset.Balanced;
 
-    /// <summary>Library sort mode name: Custom, Name, AddedDate or ReleaseDate.</summary>
+    /// <summary>Library sort mode name: Custom, Name, AddedDate, ReleaseDate, LastPlayed or MostPlayed.</summary>
     public string LibrarySortMode { get; set; } = "Custom";
 
     /// <summary>Font family for game names; null = the app's default font.</summary>
@@ -101,7 +101,7 @@ public sealed class AppSettings
     /// <summary>Base font size of game names (library cards use it as-is, list/details derive from it).</summary>
     public double GameNameFontSize { get; set; } = 14;
 
-    /// <summary>Zoom of the whole interface, 0.5 to 1 (the title bar's zoom control).</summary>
+    /// <summary>Zoom of the whole interface, 0.5 to 1.5 (the title bar's zoom control).</summary>
     public double UiZoom { get; set; } = 1;
 
     /// <summary>Game name weight: Default (varies by place), Normal, SemiBold or Bold.</summary>
