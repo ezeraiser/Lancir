@@ -23,9 +23,12 @@ public static class AchievementReport
             var path = Path.Combine(folder, $"Lancir-basarim-raporu-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
 
-            var settings = (App.Services?.GetService(typeof(SettingsService)) as SettingsService)?.Load() ?? new AppSettings();
+            // Load() uygulamanın kullandığı nesnenin kendisini verir: anahtarlar kopyadan silinir, yoksa sonraki kayıtta ayarlardan da silinirdi
+            var current = (App.Services?.GetService(typeof(SettingsService)) as SettingsService)?.Load();
+            var settings = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(current ?? new AppSettings()))!;
             settings.SteamGridDbApiKey = null;
             settings.SteamApiKeyProtected = null;
+            settings.OptiScalerGitHubTokenProtected = null;
             settings.IgdbClientId = null;
             settings.IgdbClientSecret = null;
             settings.SteamProfile = null;

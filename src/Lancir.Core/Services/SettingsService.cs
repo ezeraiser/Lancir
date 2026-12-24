@@ -46,6 +46,17 @@ public sealed class SettingsService
         Save(settings);
     }
 
+    /// <summary>OptiScaler paket deposunun erişim anahtarı; yoksa ya da bu hesapta çözülemiyorsa null.</summary>
+    public string? GetOptiScalerGitHubToken() => SecretProtector.Unprotect(Load().OptiScalerGitHubTokenProtected);
+
+    /// <summary>Erişim anahtarını şifreleyip saklar; boş değer siler.</summary>
+    public void SetOptiScalerGitHubToken(string? token)
+    {
+        var settings = Load();
+        settings.OptiScalerGitHubTokenProtected = SecretProtector.Protect(token);
+        Save(settings);
+    }
+
     public void Save(AppSettings settings)
     {
         AppPaths.EnsureFoldersExist();

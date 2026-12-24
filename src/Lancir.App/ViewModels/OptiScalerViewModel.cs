@@ -81,23 +81,14 @@ public sealed partial class OptiScalerViewModel : ObservableObject
         OpenRequested?.Invoke();
     }
 
-    public static string? ExeFolderOf(LibraryGame? game)
-    {
-        try
-        {
-            return string.IsNullOrWhiteSpace(game?.ExecutablePath) ? null : Path.GetDirectoryName(game.ExecutablePath);
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-    }
+    /// <summary>OptiScaler'ın durduğu / kurulacağı klasör; oyunun yolu yoksa null.</summary>
+    public static string? ExeFolderOf(LibraryGame? game) => OptiScalerGameFolder.Of(game?.ExecutablePath);
 
     /// <summary>Exe klasörü → oyunun Lancir'daki adı (sayfadaki listede klasör adı yerine bu görünür).</summary>
     public IReadOnlyDictionary<string, string> GameNames()
     {
         var names = new Dictionary<string, string>();
-        foreach (var game in _library())
+        foreach (var game in System.Windows.Application.Current.Dispatcher.Invoke(_library))
         {
             if (ExeFolderOf(game) is { Length: > 0 } folder)
             {
@@ -112,8 +103,9 @@ public sealed partial class OptiScalerViewModel : ObservableObject
     public Task<string?> FindFolderAsync()
     {
         string?[] known = [RequestedGame?.SharedFolder, _settingsService.Load().OptiScalerFolder];
-        var folders = _library().Select(ExeFolderOf).OfType<string>().Where(f => f.Length > 0).ToList();
-        return Task.Run(() => known.FirstOrDefault(f => f is not null && HasManager(f)) ?? OptiScalerStatus.FindSharedFolder(folders));
+        var games = _library();
+        return Task.Run(() => known.FirstOrDefault(f => f is not null && HasManager(f))
+            ?? OptiScalerStatus.FindSharedFolder(games.Select(ExeFolderOf).OfType<string>()));
     }
 
     [RelayCommand]

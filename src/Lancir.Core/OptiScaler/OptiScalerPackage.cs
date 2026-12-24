@@ -4,6 +4,19 @@ using static Lancir.Core.OptiScaler.OptiScalerException;
 
 namespace Lancir.Core.OptiScaler;
 
+/// <summary>Oyundaki OptiScaler'ın pakete göre durumu.</summary>
+public enum OptiScalerPackageState
+{
+    /// <summary>Oyundaki dll paketinkiyle aynı.</summary>
+    Current,
+
+    /// <summary>Paket daha yeni.</summary>
+    UpdateAvailable,
+
+    /// <summary>Oyundaki dll paketinkinden yeni (eski bir pakete dönülmüş).</summary>
+    PackageIsOlder,
+}
+
 /// <summary>Bir OptiScaler paketi klasörü (kur.ps1, dxgi.dll, OptiScaler\) ve oyundaki dll ile karşılaştırılması.</summary>
 public static class OptiScalerPackage
 {
@@ -53,6 +66,20 @@ public static class OptiScalerPackage
 
     public static bool SameFile(string a, string b) =>
         File.Exists(a) && File.Exists(b) && new FileInfo(a).Length == new FileInfo(b).Length && Hash(a).SequenceEqual(Hash(b));
+
+    /// <summary>Oyundaki dll'i paketinkiyle karşılaştırır; biri yoksa null.</summary>
+    public static OptiScalerPackageState? Compare(string gameDll, string? package)
+    {
+        var packageDll = package is null ? null : Path.Combine(package, "dxgi.dll");
+        if (!File.Exists(packageDll) || !File.Exists(gameDll))
+        {
+            return null;
+        }
+
+        return SameFile(gameDll, packageDll) ? OptiScalerPackageState.Current
+            : File.GetLastWriteTime(packageDll) < File.GetLastWriteTime(gameDll).AddMinutes(-1) ? OptiScalerPackageState.PackageIsOlder
+            : OptiScalerPackageState.UpdateAvailable;
+    }
 
     private static byte[] Hash(string path)
     {

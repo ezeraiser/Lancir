@@ -2,6 +2,8 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lancir.App.Views;
+using Lancir.Core.Models;
+using Lancir.Core.OptiScaler;
 using Lancir.Core.Services;
 
 namespace Lancir.App.ViewModels;
@@ -27,7 +29,9 @@ public sealed partial class MainViewModel : ObservableObject
         SettingsService settingsService,
         PlayHistoryService playHistoryService,
         PerformanceOverlayViewModel overlayViewModel,
-        PerformanceOverlayWindow overlayWindow)
+        PerformanceOverlayWindow overlayWindow,
+        OptiScalerPackageService optiScalerPackages,
+        DebugLogService debugLog)
     {
         _settingsService = settingsService;
         _overlayViewModel = overlayViewModel;
@@ -43,8 +47,11 @@ public sealed partial class MainViewModel : ObservableObject
         _isNavCollapsed = settingsService.Load().IsNavCollapsed;
 
         LibraryViewModel = libraryViewModel;
-        GamePanelViewModel = new GamePanelViewModel(libraryViewModel, settingsService, playHistoryService);
-        OptiScalerViewModel = new OptiScalerViewModel(settingsService, () => libraryViewModel.Games.Select(g => g.Game).ToList());
+        IReadOnlyList<LibraryGame> Games() => libraryViewModel.Games.Select(g => g.Game).ToList();
+        OptiScalerPackages = new OptiScalerPackagesViewModel(settingsService, optiScalerPackages, debugLog, Games);
+        GamePanelViewModel = new GamePanelViewModel(libraryViewModel, settingsService, playHistoryService, OptiScalerPackages);
+        OptiScalerViewModel = new OptiScalerViewModel(settingsService, Games);
+        OptiScalerPackages.UnsavedChanges = () => UnsavedOptiScalerChanges;
         GamePanelViewModel.OptiScalerPageRequested += status =>
         {
             SelectedTab = AppTab.OptiScaler;
@@ -75,6 +82,11 @@ public sealed partial class MainViewModel : ObservableObject
                 && SelectedTab == AppTab.Settings)
             {
                 _ = ScanReviewViewModel.ScanCommand.ExecuteAsync(null);
+            }
+            else if (e.PropertyName == nameof(SettingsViewModel.SelectedSectionIndex)
+                && SettingsViewModel.SelectedSectionIndex == SettingsViewModel.OptiScalerSectionIndex)
+            {
+                _ = OptiScalerPackages.OpenAsync();
             }
         };
         LibraryViewModel.LayoutResetRequested += ResetLayout;
@@ -118,6 +130,9 @@ public sealed partial class MainViewModel : ObservableObject
     public GamePanelViewModel GamePanelViewModel { get; }
 
     public OptiScalerViewModel OptiScalerViewModel { get; }
+
+    /// <summary>Ayarlar → OptiScaler; oyun paneli de kurulumu bununla yapar.</summary>
+    public OptiScalerPackagesViewModel OptiScalerPackages { get; }
 
     /// <summary>OptiScaler sayfasında ve oyun panelindeki sekmede kaydedilmemiş değişikliklerin toplamı.</summary>
     public int UnsavedOptiScalerChanges => OptiScalerViewModel.UnsavedChanges + GamePanelViewModel.OptiScalerSettings.UnsavedChanges;

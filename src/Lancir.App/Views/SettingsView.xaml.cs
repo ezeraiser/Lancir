@@ -60,6 +60,16 @@ public partial class SettingsView : UserControl
         }
     }
 
+    // anahtar bağlanmaz: kaydedilince kutudan da silinir, yalnızca şifreli hâli kalır
+    private void OnSaveGitHubToken(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if ((sender as System.Windows.FrameworkElement)?.DataContext is ViewModels.OptiScalerPackagesViewModel packages)
+        {
+            packages.SaveToken(GitHubTokenBox.Password);
+            GitHubTokenBox.Clear();
+        }
+    }
+
     private void OnOpenLink(object sender, RequestNavigateEventArgs e)
     {
         Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });

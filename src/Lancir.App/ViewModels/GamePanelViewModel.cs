@@ -169,9 +169,13 @@ public sealed partial class DetailTab : ObservableObject
     [ObservableProperty]
     private bool _isEnabled = true;
 
-    /// <summary>Sekme çubuğunda görünür mü (tercih + koşul, örn. OptiScaler yalnızca kurulu oyunda).</summary>
+    /// <summary>Sekme çubuğunda görünür mü (tercih + koşul, örn. OptiScaler yalnızca kurulu ya da kurulabilen oyunda).</summary>
     [ObservableProperty]
     private bool _isVisible = true;
+
+    /// <summary>Başlığın solundaki yeşil nokta (OptiScaler oyunda kurulu).</summary>
+    [ObservableProperty]
+    private bool _hasDot;
 
     [ObservableProperty]
     private bool _isSelected;
@@ -245,7 +249,8 @@ public sealed partial class GamePanelViewModel : ObservableObject
     private readonly DispatcherTimer _noticeTimer;
     private LibraryGameViewModel? _game;
 
-    public GamePanelViewModel(LibraryViewModel library, SettingsService settingsService, PlayHistoryService history)
+    public GamePanelViewModel(LibraryViewModel library, SettingsService settingsService, PlayHistoryService history,
+        OptiScalerPackagesViewModel optiScalerPackages)
     {
         Library = library;
         _settingsService = settingsService;
@@ -308,6 +313,8 @@ public sealed partial class GamePanelViewModel : ObservableObject
             LoadTabVisibility();
             LoadHeaderSetting();
         }));
+        OptiScalerPackages = optiScalerPackages;
+        OptiScalerPackages.Changed += () => _ = RefreshOptiScalerAsync();
         OptiScalerSettings = new OptiScalerViewModel(settingsService, () => library.Games.Select(g => g.Game).ToList());
         OptiScalerSettings.GameRequested += folder =>
             library.SelectGame(library.Games.FirstOrDefault(g => OptiScalerViewModel.ExeFolderOf(g.Game) == folder));
@@ -422,7 +429,8 @@ public sealed partial class GamePanelViewModel : ObservableObject
     {
         foreach (var tab in Tabs)
         {
-            tab.IsVisible = tab.IsEnabled && (tab.Key != "optiscaler" || HasOptiScaler);
+            tab.HasDot = tab.Key == "optiscaler" && HasOptiScaler;
+            tab.IsVisible = tab.IsEnabled && (tab.Key != "optiscaler" || HasOptiScaler || CanInstallOptiScaler);
         }
 
         if (Tabs.FirstOrDefault(t => t.Key == SelectedTab) is not { IsVisible: true })

@@ -5,6 +5,7 @@ using Lancir.App.ViewModels;
 using Lancir.App.Views;
 using Lancir.Core.Data;
 using Lancir.Core.GridImages;
+using Lancir.Core.OptiScaler;
 using Lancir.Core.Services;
 using Lancir.Core.Steam;
 using Microsoft.EntityFrameworkCore;
@@ -233,6 +234,7 @@ public partial class App : Application
         services.AddSingleton<BackupScheduler>();
         services.AddHttpClient<UpdateService>();
         services.AddSingleton<UpdateViewModel>();
+        services.AddHttpClient<OptiScalerPackageService>();
         services.AddSingleton<BackupViewModel>();
         services.AddSingleton<IGameMatcher, ScopedGameMatcher>();
         services.AddSingleton(sp => new MatchAllJob(sp.GetRequiredService<IGameMatcher>(), sp.GetRequiredService<DebugLogService>()));

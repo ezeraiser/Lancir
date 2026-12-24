@@ -204,6 +204,11 @@ public sealed class AppSettings
     /// <summary>Kullanıcının seçtiği ortak OptiScaler klasörü; null ise oyunların OptiScaler.ini dosyalarından bulunur.</summary>
     public string? OptiScalerFolder { get; set; }
 
+    /// <summary>
+    /// Özel OptiScaler paket deposunu okuyan GitHub erişim anahtarı; Windows kullanıcısının anahtarıyla şifrelidir (<see cref="SecretProtector"/>).
+    /// </summary>
+    public string? OptiScalerGitHubTokenProtected { get; set; }
+
     /// <summary>Detay panelinin başlığında oyunun klibi arka planda döner (açıklamada klip varsa).</summary>
     public bool AnimatedPanelHeader { get; set; } = true;
 

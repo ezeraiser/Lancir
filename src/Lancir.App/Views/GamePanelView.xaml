@@ -1269,7 +1269,7 @@
                                                     <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
                                                     <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
-                                                <DataTrigger Binding="{Binding Key}" Value="optiscaler">
+                                                <DataTrigger Binding="{Binding HasDot}" Value="True">
                                                     <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
                                             </ControlTemplate.Triggers>
@@ -1302,12 +1302,35 @@
                 </DockPanel.Style>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,12,8">
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Command="{Binding OpenOptiScalerPageCommand}"
+                            Visibility="{Binding HasOptiScaler, Converter={StaticResource NullToVisibilityConverter}}"
                             ToolTip="{loc:Tr 'Tam sayfada aç'}">
                         <ui:SymbolIcon Symbol="Open24" FontSize="16" />
                     </Button>
+                    <ui:Button DockPanel.Dock="Right" Content="{loc:Tr 'Güncelle'}" Icon="{ui:SymbolIcon ArrowSync24}" Appearance="Primary"
+                               Padding="10,4" FontSize="12" Margin="0,0,8,0" Command="{Binding InstallOptiScalerCommand}"
+                               ToolTip="{Binding OptiScalerPackages.SelectedPackage.Label}"
+                               Visibility="{Binding HasOptiScalerUpdate, Converter={StaticResource NullToVisibilityConverter}}" />
                     <TextBlock Text="{Binding OptiScalerVersionText}" Style="{StaticResource SmallLabelStyle}" VerticalAlignment="Center" />
                 </DockPanel>
-                <views:OptiScalerView FollowsGame="True" DataContext="{Binding OptiScalerSettings}" />
+                <Grid>
+                    <views:OptiScalerView FollowsGame="True" DataContext="{Binding OptiScalerSettings}"
+                                          Visibility="{Binding DataContext.HasOptiScaler, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource NullToVisibilityConverter}}" />
+                    <!-- oyunda kurulu değil, elde paket var -->
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460" Margin="0,0,12,0"
+                                Visibility="{Binding CanInstallOptiScaler, Converter={StaticResource NullToVisibilityConverter}}">
+                        <ui:SymbolIcon Symbol="TopSpeed24" FontSize="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{loc:Tr 'Bu oyunda OptiScaler kurulu değil.'}" FontSize="14" Margin="0,12,0,6" TextWrapping="Wrap" TextAlignment="Center" />
+                        <TextBlock Text="{Binding OptiScalerPackages.SelectedPackage.Label}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{Binding OptiScalerInstallFolder}" FontSize="12" Margin="0,2,0,16" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ui:Button Content="{loc:Tr 'OptiScaler kur'}" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary" HorizontalAlignment="Center"
+                                   Command="{Binding InstallOptiScalerCommand}" />
+                        <TextBlock Text="{Binding OptiScalerPackages.Status}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Visibility="{Binding OptiScalerPackages.IsInstalling, Converter={StaticResource NullToVisibilityConverter}}" />
+                    </StackPanel>
+                </Grid>
             </DockPanel>
 
             <ScrollViewer x:Name="CardsScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" ScrollChanged="OnCardsScrollChanged">

@@ -113,7 +113,7 @@ public partial class OptiScalerView : UserControl
 
             CloseWeb();
             _page = await Task.Run(() => ManagerPage.Load(Path.Combine(folder, ManagerPage.ExeName)));
-            _bridge = await Task.Run(() => new OptiScalerBridge(folder, () => Dispatcher.Invoke(model.GameNames), RunningPrograms.Paths));
+            _bridge = await Task.Run(() => new OptiScalerBridge(folder, model.GameNames, RunningPrograms.Paths));
             model.Problem = null;
             model.PendingChanges = null;
             await StartWebAsync();
@@ -230,7 +230,9 @@ public partial class OptiScalerView : UserControl
               for (let i = 0; i < 100 && !(Y.durum && document.querySelector("#yon table")); i++) await new Promise(r => setTimeout(r, 50));
               const tab = Y.open?.length === 1 && Y.open[0].kimlik === {{id}} ? S.tab : 0;
               if (Y.open) await showList();
-              const game = Y.durum?.oyunlar.find(g => g.kimlik === {{id}});
+              const find = () => Y.durum?.oyunlar.find(g => g.kimlik === {{id}});
+              if (!find()?.ini) await showList(); // sayfa açıkken kurulmuş olabilir
+              const game = find();
               if (!game?.ini) return say(L("Bu oyun OptiScaler'ın listesinde henüz yok. Oyunu OptiScaler ile bir kez aç ya da OptiScaler sayfasındaki 'Oyun ekle…' ile ekle.", "OptiScaler does not list this game yet. Start the game with OptiScaler once, or add it with 'Add a game…' on the OptiScaler page."), true);
               await showGame(game);
               if (tab) { S.tab = tab; render(); }
@@ -353,18 +355,28 @@ public partial class OptiScalerView : UserControl
             default: // "kur"
             {
                 var package = OptiScalerPackage.Recorded(bridge.SharedFolder) ?? throw new OptiScalerException(Loc.T("Önce paketi seç."));
-                var process = OptiScalerPackage.Install(package, OptiScalerBridge.Arg(v, "klasor"), bridge.SharedFolder);
+                var target = OptiScalerBridge.Arg(v, "klasor");
+                var process = OptiScalerPackage.Install(package, target, bridge.SharedFolder);
                 process.EnableRaisingEvents = true;
-                process.Exited += (_, _) => Dispatcher.BeginInvoke(() => OnInstallFinished(web, process));
+                process.Exited += (_, _) => Dispatcher.BeginInvoke(() => OnInstallFinished(web, process, bridge.SharedFolder, target));
                 return true;
             }
         }
     }
 
-    private void OnInstallFinished(WebView2 web, Process process)
+    private void OnInstallFinished(WebView2 web, Process process, string sharedFolder, string gameFolder)
     {
         using (process)
         {
+            try
+            {
+                OptiScalerPackagesViewModel.ListInstalledGame(sharedFolder, gameFolder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // liste yazılamadı: oyun ilk açılışında kendini ekler
+            }
+
             Post(web, new JsonObject { ["olay"] = "kurulumBitti", ["kod"] = process.ExitCode });
         }
     }

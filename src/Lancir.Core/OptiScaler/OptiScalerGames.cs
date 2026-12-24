@@ -22,6 +22,22 @@ public static partial class OptiScalerGames
         return FromSeenList(Text("games_seen.txt")).Concat(FromJson(Text("games.json"))).DistinctBy(g => g.Id).ToList();
     }
 
+    /// <summary>
+    /// Yeni kurulan oyunu games_seen.txt'ye ekler (OptiScaler bunu ancak oyun ilk açıldığında yapar); listedeyse dokunmaz.
+    /// </summary>
+    public static void Add(string sharedFolder, OptiScalerStatus game)
+    {
+        if (Read(sharedFolder).Any(g => g.Id == OptiScalerGame.IdOf(game.Folder)))
+        {
+            return;
+        }
+
+        var file = Path.Combine(sharedFolder, "games_seen.txt");
+        var text = File.Exists(file) ? File.ReadAllText(file) : "";
+        var line = $"{Path.Combine(game.Folder, game.DllName)}|{Path.Combine(game.Folder, @"OptiScaler\OptiScaler.ini")}\r\n";
+        File.AppendAllText(file, text.Length == 0 || text.EndsWith('\n') ? line : "\r\n" + line);
+    }
+
     /// <summary>games_seen.txt: her satırda "dll|ini".</summary>
     public static List<OptiScalerGame> FromSeenList(string text)
     {

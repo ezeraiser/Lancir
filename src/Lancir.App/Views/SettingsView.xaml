@@ -25,7 +25,8 @@
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,12,0" Focusable="False">
                                 <StackPanel IsItemsHost="True" />
                             </ScrollViewer>
-                            <ContentPresenter Grid.Column="1" ContentSource="SelectedContent" />
+                            <!-- bu ad olmadan ekran okuyucular bölümlerin içini göremez -->
+                            <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Column="1" ContentSource="SelectedContent" />
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -207,7 +208,7 @@
                             <TextBlock Text="{loc:Tr 'Sekmeler'}" FontWeight="SemiBold" Margin="0,0,0,4" />
                             <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
                                        Margin="0,0,0,12" TextWrapping="Wrap"
-                                       Text="{loc:Tr 'Detay panelinde gösterilecek sekmeler. Genel sekmesi her zaman görünür; OptiScaler sekmesi yalnızca OptiScaler kurulu oyunlarda çıkar.'}" />
+                                       Text="{loc:Tr 'Detay panelinde gösterilecek sekmeler. Genel sekmesi her zaman görünür; OptiScaler sekmesi yalnızca OptiScaler kurulu ya da kurulabilen oyunlarda çıkar.'}" />
                             <ItemsControl ItemsSource="{Binding DetailTabRows}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -1104,6 +1105,105 @@
                             <TextBlock Text="{Binding Status}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             <TextBlock Text="{Binding ReleaseNotes}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12" />
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="OptiScaler">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              DataContext="{Binding DataContext.OptiScalerPackages, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <StackPanel Margin="0,16,0,16" MaxWidth="720" HorizontalAlignment="Left">
+                    <TextBlock Text="{loc:Tr 'Ortak klasör'}" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
+                        <StackPanel>
+                            <TextBlock Text="{Binding SharedFolder, TargetNullValue={loc:Tr 'Ortak klasör seçilmedi.'}}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,6,0,12" TextWrapping="Wrap"
+                                       Text="{loc:Tr 'OptiScaler\'ın büyük dosyaları tek yerde durur; oyunlarda yalnızca dxgi.dll ve oyunun kendi ayarları kalır.'}" />
+                            <WrapPanel>
+                                <ui:Button Content="{loc:Tr 'Klasör seç…'}" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding ChooseSharedFolderCommand}" Margin="0,0,8,0" />
+                                <ui:Button Content="{loc:Tr 'Klasörü aç'}" Command="{Binding OpenSharedFolderCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{loc:Tr 'Paket'}" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr 'Kurulumda kullanılacak paket'}" FontSize="12" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding Packages}" SelectedItem="{Binding SelectedPackage}" DisplayMemberPath="Label"
+                                      IsEnabled="{Binding HasPackage}" HorizontalAlignment="Stretch" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,6,0,12" TextWrapping="Wrap"
+                                       Text="{loc:Tr 'İndirilen paketler ortak klasörde saklanır; eskisini seçip oyunları ona döndürebilirsin.'}" />
+                            <WrapPanel>
+                                <ui:Button Content="{loc:Tr 'Güncellemeleri denetle'}" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding CheckCommand}" Margin="0,0,8,8" />
+                                <ui:Button Content="{loc:Tr 'Paketi indir'}" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary" Command="{Binding DownloadCommand}" Margin="0,0,8,8" />
+                                <ui:Button Content="{loc:Tr 'Klasörden paket seç…'}" Command="{Binding ChoosePackageCommand}" Margin="0,0,0,8" />
+                            </WrapPanel>
+                            <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" Margin="0,4,0,0"
+                                         Visibility="{Binding IsBusy, Converter={StaticResource NullToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding Status}" Margin="0,6,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Visibility="{Binding Status, Converter={StaticResource NullToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding ReleaseNotes}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12"
+                                       Visibility="{Binding ReleaseNotes, Converter={StaticResource NullToVisibilityConverter}}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{loc:Tr 'Oyunlar'}" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Tr 'Ortak klasörü kullanan oyun yok. Kurmak için kütüphanede oyunu seç ve OptiScaler sekmesini aç.'}" FontSize="12"
+                                       TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Visibility="{Binding HasGames, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}" />
+                            <ItemsControl ItemsSource="{Binding Games}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,10" ToolTip="{Binding Folder}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                                    <Run Text="{Binding VersionText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding StateText, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <ui:Button Grid.Column="1" Content="{Binding ActionText}" Margin="8,0,0,0" Padding="10,4" FontSize="12"
+                                                       Visibility="{Binding CanInstall, Converter={StaticResource NullToVisibilityConverter}}"
+                                                       Command="{Binding DataContext.InstallRowCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                                       CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{loc:Tr 'GitHub erişim anahtarı'}" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,8" />
+                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlElevationBorderBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="18" Margin="0,0,0,24">
+                        <StackPanel>
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap">
+                                <Run Text="{loc:Tr 'Paket deposu özel olduğu için gerekir. Yalnızca o depoyu seç ve yalnızca Contents: Read-only izni ver:'}" />
+                                <Hyperlink NavigateUri="https://github.com/settings/personal-access-tokens/new" RequestNavigate="OnOpenLink">github.com/settings/personal-access-tokens</Hyperlink>
+                            </TextBlock>
+                            <StackPanel Visibility="{Binding HasToken, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=Invert}">
+                                <PasswordBox x:Name="GitHubTokenBox" Margin="0,0,0,8" />
+                                <ui:Button Content="{loc:Tr 'Kaydet'}" Appearance="Primary" Click="OnSaveGitHubToken" />
+                            </StackPanel>
+                            <DockPanel Visibility="{Binding HasToken, Converter={StaticResource NullToVisibilityConverter}}">
+                                <ui:Button DockPanel.Dock="Right" Content="{loc:Tr 'Sil'}" Command="{Binding ClearTokenCommand}" />
+                                <TextBlock Text="{loc:Tr 'Kayıtlı; bu bilgisayarda Windows hesabına bağlı olarak şifrelenir.'}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
                     </StackPanel>
