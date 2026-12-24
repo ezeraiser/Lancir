@@ -132,6 +132,7 @@ public partial class App : Application
         }
 
         Services.GetRequiredService<BackupScheduler>().Start();
+        _ = Services.GetRequiredService<UpdateViewModel>().CheckOnStartupAsync(); // GitHub'dan sürüm denetimi
 
         var playtimeTracker = Services.GetRequiredService<PlaytimeTracker>();
         playtimeTracker.Start();
@@ -230,6 +231,8 @@ public partial class App : Application
         services.AddSingleton<ClipOptimizer>();
         services.AddSingleton<BackupService>();
         services.AddSingleton<BackupScheduler>();
+        services.AddHttpClient<UpdateService>();
+        services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<BackupViewModel>();
         services.AddSingleton<IGameMatcher, ScopedGameMatcher>();
         services.AddSingleton(sp => new MatchAllJob(sp.GetRequiredService<IGameMatcher>(), sp.GetRequiredService<DebugLogService>()));
