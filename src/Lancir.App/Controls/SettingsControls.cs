@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
@@ -222,10 +223,22 @@ public sealed class SettingRow : ContentControl
 
         // ad yalnızca satırda yazar; ekran okuyucu kontrolün üstündeyken de söylesin
         var control = newContent as Control ?? (newContent as Panel)?.Children.OfType<Control>().FirstOrDefault(c => c is Slider or ComboBox);
-        if (control is not null and not ButtonBase { Content: not null } && string.IsNullOrEmpty(AutomationProperties.GetName(control)))
+        if (control is not null and (not ButtonBase or ToggleButton) && string.IsNullOrEmpty(AutomationProperties.GetName(control)))
         {
             control.SetBinding(AutomationProperties.NameProperty, new Binding(nameof(Title)) { Source = this });
         }
+    }
+
+    // satırın kendi karşılığı olmazsa listenin öğesi, içindeki tek düğmenin yerine geçer ve ekran okuyucular düğmeyi göremez
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(SettingRow row) : FrameworkElementAutomationPeer(row)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+
+        protected override string GetClassNameCore() => nameof(SettingRow);
+
+        protected override string GetNameCore() => row.Title;
     }
 
     /// <summary>Aramadan gelindi: satırı görünür yap ve kısa süre vurgula.</summary>

@@ -69,6 +69,46 @@ public static class OptiScalerPackage
         return File.Exists(file) ? File.ReadLines(file).Where(d => d.Length > 0 && Problem(d) is null).ToList() : [];
     }
 
+    /// <summary>Paketin hazırlandığı zaman: yeni bir paketin getirebileceği dosyaların en yenisi (dxgi.dll aynı kalmış olabilir).</summary>
+    public static DateTime MadeAt(string dir) =>
+        ((string[])["dxgi.dll", @"OptiScaler\" + ManagerPage.ExeName, @"OptiScaler\plugins\f5low.dll"])
+            .Select(f => Path.Combine(dir, f)).Where(File.Exists).Select(File.GetLastWriteTime).DefaultIfEmpty(DateTime.MinValue).Max();
+
+    /// <summary>
+    /// Seçili paketin yanındaki klasörlerde ondan yeni olan en yeni paket, yoksa null (Yönetici'deki Paket.DahaYeni ile aynı kural).
+    /// Yalnızca bakar; seçmez, kurmaz. Zip zamanları iki saniyeye yuvarlar, bir dakikalık pay ondan.
+    /// </summary>
+    public static string? Newer(string package)
+    {
+        try
+        {
+            if (Path.GetDirectoryName(package.TrimEnd('\\')) is not { } parent)
+            {
+                return null;
+            }
+
+            var limit = MadeAt(package).AddMinutes(1);
+            return Directory.EnumerateDirectories(parent, "*", new EnumerationOptions { IgnoreInaccessible = true })
+                .Where(d => MadeAt(d) > limit && IsUsable(d)).MaxBy(MadeAt);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null; // oyun listesi yine de açılsın
+        }
+    }
+
+    private static bool IsUsable(string dir)
+    {
+        try
+        {
+            return Problem(dir) is null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static (string Version, DateTime Date)? DllInfo(string path)
     {
         if (!File.Exists(path))

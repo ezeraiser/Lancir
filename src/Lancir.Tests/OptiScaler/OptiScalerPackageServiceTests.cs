@@ -182,6 +182,79 @@ public sealed class OptiScalerPackageServiceTests : IDisposable
     }
 
     [Fact]
+    public void A_newer_package_beside_the_chosen_one_is_offered_and_chosen_only_on_request()
+    {
+        var day = new DateTime(2026, 1, 1, 12, 0, 0);
+        string Package(string name, int days)
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(_root, "release", name)).FullName;
+            Directory.CreateDirectory(Path.Combine(dir, "OptiScaler"));
+            foreach (var file in (string[])["kur.ps1", "dxgi.dll", @"OptiScaler\OptiScaler.ini"])
+            {
+                File.WriteAllText(Path.Combine(dir, file), "param($GameDir, $SharedDir)");
+            }
+
+            File.SetLastWriteTime(Path.Combine(dir, "dxgi.dll"), day.AddDays(days));
+            return dir;
+        }
+
+        var shared = Directory.CreateDirectory(Path.Combine(_root, "ortak")).FullName;
+        var chosen = Package("secili", 5);
+        Package("eski", 1);
+        File.Delete(Path.Combine(Package("yarim", 9), "kur.ps1"));
+        OptiScalerPackage.Record(shared, chosen);
+        Assert.Null(OptiScalerPackage.Newer(chosen));
+        var bridge = new OptiScalerBridge(shared, () => new Dictionary<string, string>(), () => []);
+        Assert.Null(bridge.Run("durum", [])!["yeniPaket"]);
+
+        Package("yeni1", 6);
+        var newest = Package("yeni2", 7);
+        Assert.Equal(newest, OptiScalerPackage.Newer(chosen + "\\"));
+        Assert.Equal(newest, bridge.Run("durum", [])!["yeniPaket"]!["klasor"]!.GetValue<string>());
+        Assert.Equal(chosen, OptiScalerPackage.Recorded(shared)); // bakmak seçimi değiştirmez
+
+        Assert.Throws<OptiScalerException>(() => bridge.Run("paketGec", new() { ["klasor"] = Path.Combine(_root, "release", "yeni1") }));
+        bridge.Run("paketGec", new() { ["klasor"] = newest });
+        Assert.Equal(newest, OptiScalerPackage.Recorded(shared));
+        Assert.Equal([chosen, newest], OptiScalerPackage.Known(shared).Order(StringComparer.Ordinal)); // eskisi de geri dönmek için hatırlanır
+        Assert.Null(bridge.Run("durum", [])!["yeniPaket"]);
+        Assert.Null(OptiScalerPackage.Newer(@"C:\"));
+
+        // yalnızca Yönetici'si yenilenmiş paket
+        var manager = Path.Combine(chosen, "OptiScaler", ManagerPage.ExeName);
+        File.WriteAllText(manager, "MZ");
+        File.SetLastWriteTime(manager, day.AddDays(8));
+        Assert.Equal(chosen, OptiScalerPackage.Newer(newest));
+    }
+
+    [Fact]
+    public void The_page_is_told_the_card_and_the_games_api()
+    {
+        Assert.Equal(new GraphicsCard("RTX 3070 Ti", 0x10DE, 0x2482),
+            OptiScalerSystem.ParseCard("RTX 3070 Ti", @"PCI\VEN_10DE&DEV_2482&SUBSYS_00000000&REV_A1"));
+        Assert.Null(OptiScalerSystem.ParseCard("uzak", ""));
+
+        var game = Directory.CreateDirectory(Path.Combine(_root, "Oyun", "OptiScaler")).Parent!.FullName;
+        File.WriteAllText(Path.Combine(_root, "games_seen.txt"), $"{game}\\dxgi.dll|{game}\\OptiScaler\\OptiScaler.ini");
+        var log = Path.Combine(game, "OptiScaler", "OptiScaler.log");
+        var bridge = new OptiScalerBridge(_root, () => new Dictionary<string, string>(), () => []);
+        string? Api()
+        {
+            var answer = bridge.Run("sistem", new() { ["kok"] = OptiScalerGame.IdOf(game) })!;
+            Assert.NotNull(answer["kartlar"]);
+            return answer["api"]?.GetValue<string>();
+        }
+
+        Assert.Null(Api());
+        File.WriteAllText(log, "x\n[D] LocalPresent D3D11Device captured\n");
+        Assert.Equal("dx11", Api());
+        File.AppendAllText(log, "[D] LocalPresent D3D12CommandQueue captured\n");
+        Assert.Equal("dx12", Api());
+        File.WriteAllText(log, "bilgi\n");
+        Assert.Null(Api());
+    }
+
+    [Fact]
     public void Installed_game_is_listed_once()
     {
         File.WriteAllText(Path.Combine(_root, "games_seen.txt"), "S:\\G\\Bir\\dxgi.dll|S:\\G\\Bir\\OptiScaler\\OptiScaler.ini"); // satır sonu yok

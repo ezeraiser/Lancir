@@ -829,5 +829,8 @@ public static class EnglishStrings
         ["Şu anki kullanım"] = "Current use",
         ["Uygulama günlüğü"] = "App log",
         ["Görsel dosyaları"] = "Image files",
+        ["Yeni paket var"] = "New package available",
+        ["Bu pakete geç"] = "Use this package",
+        ["Yalnızca seçimi değiştirir; oyunları aşağıdan sen güncellersin."] = "Only changes the choice; you update the games below.",
     };
 }

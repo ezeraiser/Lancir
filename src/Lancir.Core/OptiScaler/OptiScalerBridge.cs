@@ -36,9 +36,26 @@ public sealed class OptiScalerBridge(string sharedFolder, Func<IReadOnlyDictiona
                 return Files.Size(Arg(v, "kok"), Arg(v, "yol"));
             case "liste":
                 return new JsonArray([.. Files.List(Arg(v, "kok"), Arg(v, "yol")).Select(e => new JsonObject { ["name"] = e.Name, ["dir"] = e.IsFolder })]);
+            case "sistem":
+                return new JsonObject
+                {
+                    ["kartlar"] = new JsonArray([.. OptiScalerSystem.Cards()
+                        .Select(c => new JsonObject { ["ad"] = c.Name, ["uretici"] = c.Vendor, ["aygit"] = c.Device })]),
+                    ["api"] = OptiScalerSystem.Api(Files.Resolve(Arg(v, "kok"), "OptiScaler/OptiScaler.log")),
+                };
             case "yaz":
                 Files.Write([.. (v["dosyalar"] as JsonArray ?? []).Select(f => (JsonObject)f!)
                     .Select(f => new IniWrite(Arg(f, "kok"), Arg(f, "yol"), Arg(f, "eski"), Arg(f, "yeni")))]);
+                return true;
+            case "paketGec":
+                // sayfa yalnızca gösterdiği paketi söyler; hâlâ en yenisi mi diye yeniden bakılır
+                var newer = OptiScalerPackage.Recorded(SharedFolder) is { } chosen ? OptiScalerPackage.Newer(chosen) : null;
+                if (newer is null || !newer.Equals(Arg(v, "klasor"), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new OptiScalerException(L("Paketler değişmiş. 'Yenile' ile listeyi yenile.", "The packages changed. Refresh the list."));
+                }
+
+                OptiScalerPackage.Record(SharedFolder, newer);
                 return true;
             case "gerial":
                 Files.Undo(Arg(v, "kok"), Arg(v, "yol"));
@@ -95,6 +112,7 @@ public sealed class OptiScalerBridge(string sharedFolder, Func<IReadOnlyDictiona
         }
 
         var info = packageDll is null ? null : OptiScalerPackage.DllInfo(packageDll);
+        var newer = package is null ? null : OptiScalerPackage.Newer(package);
         return new JsonObject
         {
             ["ortak"] = SharedFolder,
@@ -105,6 +123,12 @@ public sealed class OptiScalerBridge(string sharedFolder, Func<IReadOnlyDictiona
                 ["ad"] = Path.GetFileName(package),
                 ["surum"] = info?.Version,
                 ["tarih"] = info is null ? null : Stamp(info.Value.Date),
+            },
+            ["yeniPaket"] = newer is null ? null : new JsonObject
+            {
+                ["klasor"] = newer,
+                ["ad"] = Path.GetFileName(newer),
+                ["tarih"] = Stamp(OptiScalerPackage.MadeAt(newer)),
             },
         };
     }

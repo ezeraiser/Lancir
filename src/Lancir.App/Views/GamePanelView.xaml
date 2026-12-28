@@ -1308,7 +1308,7 @@
                     </Button>
                     <ui:Button DockPanel.Dock="Right" Content="{loc:Tr 'Güncelle'}" Icon="{ui:SymbolIcon ArrowSync24}" Appearance="Primary"
                                Padding="10,4" FontSize="12" Margin="0,0,8,0" Command="{Binding InstallOptiScalerCommand}"
-                               ToolTip="{Binding OptiScalerPackages.SelectedPackage.Label}"
+                               ToolTip="{Binding OptiScalerPackages.BestPackage.Label}"
                                Visibility="{Binding HasOptiScalerUpdate, Converter={StaticResource NullToVisibilityConverter}}" />
                     <TextBlock Text="{Binding OptiScalerVersionText}" Style="{StaticResource SmallLabelStyle}" VerticalAlignment="Center" />
                 </DockPanel>
@@ -1320,7 +1320,7 @@
                                 Visibility="{Binding CanInstallOptiScaler, Converter={StaticResource NullToVisibilityConverter}}">
                         <ui:SymbolIcon Symbol="TopSpeed24" FontSize="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
                         <TextBlock Text="{loc:Tr 'Bu oyunda OptiScaler kurulu değil.'}" FontSize="14" Margin="0,12,0,6" TextWrapping="Wrap" TextAlignment="Center" />
-                        <TextBlock Text="{Binding OptiScalerPackages.SelectedPackage.Label}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                        <TextBlock Text="{Binding OptiScalerPackages.BestPackage.Label}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{Binding OptiScalerInstallFolder}" FontSize="12" Margin="0,2,0,16" TextWrapping="Wrap" TextAlignment="Center"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

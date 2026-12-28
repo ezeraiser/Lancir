@@ -72,8 +72,18 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
 
     /// <summary>Kurulumda kullanılacak paket (ortak klasördeki paket.txt).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPackage))]
+    [NotifyPropertyChangedFor(nameof(HasPackage), nameof(BestPackage))]
     private OptiScalerPackageItem? _selectedPackage;
+
+    /// <summary>Seçili paketin yanında duran daha yeni paket (yoksa null).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BestPackage), nameof(NewerPackageText))]
+    private OptiScalerPackageItem? _newerPackage;
+
+    public string NewerPackageText => NewerPackage is { } p ? $"{p.Label} · {OptiScalerPackage.MadeAt(p.Folder):dd.MM.yyyy HH:mm}" : "";
+
+    /// <summary>Oyun panelinin kuracağı paket: varsa yeni olan, yoksa seçili olan.</summary>
+    public OptiScalerPackageItem? BestPackage => NewerPackage ?? SelectedPackage;
 
     public bool HasPackage => SelectedPackage is not null;
 
@@ -147,6 +157,22 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
     /// <summary>Oyun paneli için: klasör henüz bulunmadıysa ve kütüphane değiştiyse arar.</summary>
     public Task EnsureLoadedAsync() => SharedFolder is null && _searchedGames != _library().Count ? RefreshAsync() : Task.CompletedTask;
 
+    /// <summary>Lancir açıkken yeni bir paket geldiyse ya da seçim başka yerden değiştiyse yeniden okur.</summary>
+    public async Task RefreshIfPackagesChangedAsync()
+    {
+        if (SharedFolder is not { } shared)
+        {
+            return;
+        }
+
+        var (selected, newer) = await Task.Run(() => OptiScalerPackage.Recorded(shared) is { } s ? (s, OptiScalerPackage.Newer(s)) : (null, null));
+        if (!string.Equals(selected, SelectedPackage?.Folder, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(newer, NewerPackage?.Folder, StringComparison.OrdinalIgnoreCase))
+        {
+            await RefreshAsync();
+        }
+    }
+
     public async Task RefreshAsync()
     {
         var library = _library().Select(g => (g.DisplayName, g.ExecutablePath)).ToList();
@@ -159,6 +185,7 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
             SharedFolder = state.Folder;
             Replace(Packages, state.Packages);
             SelectedPackage = state.Packages.FirstOrDefault(p => p.Folder == state.Selected);
+            NewerPackage = state.Newer;
             Replace(Games, state.Games);
             HasGames = Games.Count > 0;
         }
@@ -174,7 +201,7 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
         Changed?.Invoke();
     }
 
-    private sealed record State(string? Folder, List<OptiScalerPackageItem> Packages, string? Selected, List<OptiScalerGameRow> Games);
+    private sealed record State(string? Folder, List<OptiScalerPackageItem> Packages, string? Selected, OptiScalerPackageItem? Newer, List<OptiScalerGameRow> Games);
 
     private static State Read(List<(string Name, string? Exe)> library, string? chosen)
     {
@@ -182,7 +209,7 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
         var shared = chosen is not null && Directory.Exists(chosen) ? chosen : OptiScalerStatus.FindSharedFolder(games.Select(g => g.Folder!));
         if (shared is null)
         {
-            return new State(null, [], null, []);
+            return new State(null, [], null, null, []);
         }
 
         var selected = OptiScalerPackage.Recorded(shared);
@@ -199,7 +226,8 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
                 names.GetValueOrDefault(OptiScalerGame.IdOf(s.Folder)) ?? OptiScalerGames.NameOf(s.Folder), s.Folder,
                 $"{s.Version} · {s.Installed:dd.MM.yyyy}", OptiScalerPackage.Compare(Path.Combine(s.Folder, s.DllName), selected)))
             .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        return new State(shared, packages.Select(Item).ToList(), selected, rows);
+        return new State(shared, packages.Select(Item).ToList(), selected,
+            selected is not null && OptiScalerPackage.Newer(selected) is { } newer ? Item(newer) : null, rows);
     }
 
     private static OptiScalerPackageItem Item(string folder) =>
@@ -260,6 +288,16 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
         if (dialog.ShowDialog() == true)
         {
             await UsePackageAsync(dialog.FolderName);
+        }
+    }
+
+    /// <summary>"Bu pakete geç": yalnızca seçimi değiştirir, oyunlara bir şey kurmaz.</summary>
+    [RelayCommand]
+    private async Task UseNewerPackageAsync()
+    {
+        if (NewerPackage is { } newer)
+        {
+            await UsePackageAsync(newer.Folder);
         }
     }
 
@@ -371,12 +409,12 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
     private bool CanInstallRow(OptiScalerGameRow? row) => !IsInstalling && row is { CanInstall: true };
 
     [RelayCommand(CanExecute = nameof(CanInstallRow))]
-    private Task InstallRowAsync(OptiScalerGameRow row) => InstallAsync(row.Folder, row.Name, isNew: false);
+    private Task InstallRowAsync(OptiScalerGameRow row) => InstallAsync(row.Folder, row.Name, isNew: false, SelectedPackage);
 
-    /// <summary>Seçili paketi oyuna kurar; kullanıcı onaylamadan hiçbir şey başlamaz.</summary>
-    public async Task InstallAsync(string gameFolder, string name, bool isNew)
+    /// <summary>Paketi oyuna kurar; kullanıcı onaylamadan hiçbir şey başlamaz.</summary>
+    public async Task InstallAsync(string gameFolder, string name, bool isNew, OptiScalerPackageItem? package)
     {
-        if (IsInstalling || SharedFolder is not { } shared || SelectedPackage is not { } package)
+        if (IsInstalling || SharedFolder is not { } shared || package is null)
         {
             return;
         }
@@ -392,13 +430,14 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
             + Loc.T("Kurulum ayrı bir pencerede açılır ve değiştireceği dosyaları yedekler. Oyun başına ayarların korunur. Ortak klasör de güncellenir, bu onu kullanan bütün oyunları etkiler.")
             + (isNew ? "\n\n" + Loc.T("Çevrim içi ya da hile korumalı oyunlara kurma: hesabın yasaklanabilir.") : "");
         var row = Games.FirstOrDefault(g => OptiScalerGame.IdOf(g.Folder) == OptiScalerGame.IdOf(gameFolder));
-        if (!Views.MessageDialogWindow.Confirm(title, details, isNew ? Loc.T("Kur") : row?.ActionText ?? Loc.T("Güncelle"),
+        if (!Views.MessageDialogWindow.Confirm(title, details, isNew ? Loc.T("Kur") : package == SelectedPackage && row is not null ? row.ActionText : Loc.T("Güncelle"),
                 isNew ? Views.DialogKind.Warning : Views.DialogKind.Question))
         {
             return;
         }
 
         IsInstalling = true;
+        var previous = SelectedPackage;
         try
         {
             using var process = OptiScalerPackage.Install(package.Folder, gameFolder, shared);
@@ -407,6 +446,12 @@ public sealed partial class OptiScalerPackagesViewModel : ObservableObject
             Status = process.ExitCode == 0 ? Loc.F("{0}: kurulum bitti.", name) : Loc.F("{0}: kurulum tamamlanmadı (kod {1}).", name, process.ExitCode);
             _log.Log($"OptiScaler kurulumu: {gameFolder}, paket {package.Label}, kod {process.ExitCode}");
             await Task.Run(() => ListInstalledGame(shared, gameFolder));
+            if (process.ExitCode == 0 && previous is not null && previous != package)
+            {
+                // kur.ps1 seçimi yeni pakete çevirdi; eskisi de geri dönmek için listede kalsın
+                OptiScalerPackage.Record(shared, previous.Folder);
+                OptiScalerPackage.Record(shared, package.Folder);
+            }
         }
         catch (Exception e) when (e is OptiScalerException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {

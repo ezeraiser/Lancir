@@ -858,6 +858,11 @@
                             </ctrl:SettingRow>
                         </ctrl:SettingsGroup>
                         <ctrl:SettingsGroup Title="{loc:Tr 'Paket'}">
+                            <ctrl:SettingRow Title="{loc:Tr 'Yeni paket var'}" Description="{Binding NewerPackageText}"
+                                             Visibility="{Binding NewerPackage, Converter={StaticResource NullToVisibilityConverter}}">
+                                <ui:Button Content="{loc:Tr 'Bu pakete geç'}" Command="{Binding UseNewerPackageCommand}" Appearance="Primary"
+                                           ToolTip="{loc:Tr 'Yalnızca seçimi değiştirir; oyunları aşağıdan sen güncellersin.'}" />
+                            </ctrl:SettingRow>
                             <ctrl:SettingRow Title="{loc:Tr 'Kurulumda kullanılacak paket'}" Description="{loc:Tr 'İndirilen paketler ortak klasörde saklanır; eskisini seçip oyunları ona döndürebilirsin.'}" Stacked="True">
                                 <ComboBox ItemsSource="{Binding Packages}" SelectedItem="{Binding SelectedPackage}" DisplayMemberPath="Label" IsEnabled="{Binding HasPackage}" />
                             </ctrl:SettingRow>

@@ -32,7 +32,7 @@ public sealed partial class GamePanelViewModel
 
     public bool CanInstallOptiScaler => OptiScalerInstallFolder is not null;
 
-    /// <summary>Seçili paket oyundakinden yeni.</summary>
+    /// <summary>Seçili ya da yanında duran paket oyundakinden yeni.</summary>
     [ObservableProperty]
     private bool _hasOptiScalerUpdate;
 
@@ -52,7 +52,8 @@ public sealed partial class GamePanelViewModel
 
         OptiScaler = status;
         await OptiScalerPackages.EnsureLoadedAsync();
-        var package = OptiScalerPackages.SelectedPackage?.Folder;
+        await OptiScalerPackages.RefreshIfPackagesChangedAsync();
+        var package = OptiScalerPackages.BestPackage?.Folder;
         var newer = status?.SharedFolder is not null && package is not null
             && await Task.Run(() => OptiScalerPackage.Compare(Path.Combine(status.Folder, status.DllName), package)) == OptiScalerPackageState.UpdateAvailable;
         if (ReferenceEquals(game, _game))
@@ -70,13 +71,13 @@ public sealed partial class GamePanelViewModel
 
     partial void OnOptiScalerInstallFolderChanged(string? value) => UpdateTabVisibility();
 
-    /// <summary>Seçili paketi bu oyuna kurar ya da kurulu olanı ona günceller (önce onay istenir).</summary>
+    /// <summary>En yeni paketi bu oyuna kurar ya da kurulu olanı ona günceller (önce onay istenir).</summary>
     [RelayCommand]
     private async Task InstallOptiScalerAsync()
     {
         if (_game is { } game && (OptiScaler?.Folder ?? OptiScalerInstallFolder) is { } folder)
         {
-            await OptiScalerPackages.InstallAsync(folder, game.Game.DisplayName, isNew: OptiScaler is null);
+            await OptiScalerPackages.InstallAsync(folder, game.Game.DisplayName, isNew: OptiScaler is null, OptiScalerPackages.BestPackage);
         }
     }
 
