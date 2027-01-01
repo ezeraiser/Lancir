@@ -1,0 +1,1 @@
+// örnek ek betik

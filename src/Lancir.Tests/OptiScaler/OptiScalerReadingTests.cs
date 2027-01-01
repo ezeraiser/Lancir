@@ -66,7 +66,7 @@ public sealed class OptiScalerReadingTests : IDisposable
         Assert.Equal(shared, OptiScalerStatus.FindSharedFolder([Path.Combine(_root, "yok"), game]));
     }
 
-    /// <summary>Bu test derlemesinin kendisi (gömülü ayarlar.html / yonetici.js / yonetici.css ile) tek dosyalık bir pakete konur.</summary>
+    /// <summary>Bu test derlemesinin kendisi (gömülü ayarlar.html / basit.js / yonetici.js / yonetici.css ile) tek dosyalık bir pakete konur.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -107,7 +107,9 @@ public sealed class OptiScalerReadingTests : IDisposable
 
         var page = ManagerPage.Load(path);
         Assert.Contains("örnek sayfa", page.Html);
-        Assert.Contains("örnek betik", page.Script);
+        Assert.Equal(["basit.js", "yonetici.js"], page.Scripts.Select(s => s.Key)); // yonetici.js ötekileri kullanır, sonda olmalı
+        Assert.Contains("örnek ek betik", page.Scripts[0].Value);
+        Assert.Contains("örnek betik", page.Scripts[1].Value);
         Assert.Contains("örnek stil", page.Style);
     }
 

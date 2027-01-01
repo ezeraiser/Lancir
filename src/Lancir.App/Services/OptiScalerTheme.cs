@@ -12,13 +12,13 @@ public static class OptiScalerTheme
     /// <summary>Sayfanın zemini: kendi sayfasında pencerenin, sekmede oyun panelinin rengi.</summary>
     public static string Background(bool inPanel) => inPanel ? "#101114" : "#202020";
 
-    /// <param name="inPanel">Oyun panelindeki sekme için: başlık ve oyun listesi gizlenir.</param>
+    /// <param name="inPanel">Oyun panelindeki sekme için: başlık ve oyun listesi gizlenir, başlıktan yalnızca Basit / Ayrıntılı geçişi kalır.</param>
     public static string Css(bool inPanel) => Base(Background(inPanel)) + (inPanel ? Panel : "");
 
     private const string Panel =
         """
 
-        header { position:static; padding:0; } header h1, header .top { display:none; } #yonMesaj { padding-bottom:8px; }
+        header { position:static; padding:0; } header h1, header .top, header .top > :not(.sec) { display:none; } header .top:has(> .sec) { display:flex; justify-content:flex-end; padding-bottom:8px; } #yonMesaj { padding-bottom:8px; }
         #yon { display:none !important; } #app { padding-top:0; }
         #tabs { top:8px; max-height:calc(100vh - 70px); } section { scroll-margin-top:12px; }
         """;

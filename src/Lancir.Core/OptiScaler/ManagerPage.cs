@@ -13,21 +13,26 @@ public sealed class ManagerPage
 {
     public const string ExeName = "OptiScaler Yonetici.exe";
     private const string AssemblyFile = "OptiScaler Yonetici.dll";
+    private const string MainScript = "yonetici.js";
     private const long MaxExeSize = 256L * 1024 * 1024;
 
     // .NET tek dosya paketinin imzası (hostfxr bundle_marker); hemen önündeki 8 bayt paket başlığının yeridir
     private static readonly byte[] BundleSignature = Convert.FromHexString("8B1202B96A612038727B930214D7A03213F5B9E6EFAE3318EE3B2DCE24B36AAE");
 
-    private ManagerPage(string html, string script, string style)
+    private ManagerPage(string html, IReadOnlyList<KeyValuePair<string, string>> scripts, string style)
     {
         Html = html;
-        Script = script;
+        Scripts = scripts;
         Style = style;
     }
 
     public string Html { get; }
 
-    public string Script { get; }
+    /// <summary>
+    /// Exe'deki bütün betikler (adı, metni), yüklenecekleri sırayla: "yonetici.js" ötekilerin işlevlerini kullandığı için sondadır.
+    /// Adları burada sayılmaz; Yönetici yeni bir betik eklerse o da yüklenir.
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<string, string>> Scripts { get; }
 
     public string Style { get; }
 
@@ -41,7 +46,9 @@ public sealed class ManagerPage
             }
 
             using var pe = new PEReader(new MemoryStream(ReadBundledFile(File.ReadAllBytes(exePath), AssemblyFile)));
-            return new ManagerPage(Resource(pe, "ayarlar.html"), Resource(pe, "yonetici.js"), Resource(pe, "yonetici.css"));
+            var scripts = ResourceNames(pe).Where(n => n.EndsWith(".js", StringComparison.Ordinal) && n != MainScript)
+                .Order(StringComparer.Ordinal).Append(MainScript).Select(n => KeyValuePair.Create(n, Resource(pe, n)));
+            return new ManagerPage(Resource(pe, "ayarlar.html"), [.. scripts], Resource(pe, "yonetici.css"));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or BadImageFormatException
                                       or ArgumentException or OverflowException)
@@ -95,6 +102,12 @@ public sealed class ManagerPage
         }
 
         throw new InvalidDataException(name);
+    }
+
+    private static List<string> ResourceNames(PEReader pe)
+    {
+        var metadata = pe.GetMetadataReader();
+        return [.. metadata.ManifestResources.Select(h => metadata.GetString(metadata.GetManifestResource(h).Name))];
     }
 
     private static string Resource(PEReader pe, string name)

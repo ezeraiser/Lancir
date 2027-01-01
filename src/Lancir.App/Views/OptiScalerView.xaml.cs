@@ -246,10 +246,9 @@ public partial class OptiScalerView : UserControl
         var (body, type) = name switch
         {
             "" => (BuildHtml(_page), "text/html"),
-            "yonetici.js" => (_page?.Script, "text/javascript"),
             "yonetici.css" => (_page?.Style, "text/css"),
             "lancir.css" => (OptiScalerTheme.Css(FollowsGame), "text/css"),
-            _ => (null, ""),
+            _ => (_page?.Scripts.FirstOrDefault(s => s.Key == name).Value, "text/javascript"),
         };
         return body is null
             ? environment.CreateWebResourceResponse(null, 404, "Not Found", "")
@@ -270,7 +269,7 @@ public partial class OptiScalerView : UserControl
         return head < 0 || body < head
             ? null
             : html[..head] + "<link rel=\"stylesheet\" href=\"yonetici.css\"><link rel=\"stylesheet\" href=\"lancir.css\">" + html[head..body]
-              + "<script src=\"yonetici.js\"></script>" + html[body..];
+              + string.Concat(page.Scripts.Select(s => $"<script src=\"{s.Key}\"></script>")) + html[body..];
     }
 
     private async Task AnswerAsync(WebView2 web, string json)
